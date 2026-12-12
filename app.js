@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.02';
+  const APP_VERSION = '2026.12.12';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1460,13 +1460,23 @@
     if (st === 'bal') return seg + balancePageHTML(r);
     return seg + '<section id="sec-settings" aria-label="' + (st === 'acc' ? '口座の登録' : '帳簿・' + PW()) + '"><div class="stab-body">' + settingsBody(st) + '</div></section>';
   }
+  /** 同じ作者のほかのアプリ（App Store のページを開くだけ。家計のデータは送らない） */
+  const OTHER_APPS = [
+    { name: 'Photo Pocket', sub: '写真を分類・フォルダで整理', url: 'https://apps.apple.com/jp/app/photo-pocket/id6834633908' }
+  ];
+  function otherAppsHTML() {
+    if (!OTHER_APPS.length) return '';
+    const icon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>';
+    return '<div class="card form"><div class="shead">ほかのアプリ<span class="sub">同じ作者のアプリです（App Store が開きます）</span></div>' +
+      OTHER_APPS.map(a => '<a class="otherapp" href="' + a.url + '" target="_blank" rel="noopener"><span class="oa-ic">' + icon + '</span><span class="oa-t"><b>' + esc(a.name) + '</b><small>' + esc(a.sub) + '</small></span><span class="oa-go" aria-hidden="true">›</span></a>').join('') + '</div>';
+  }
   function settingsBody(st) {
     let body = '';
     if (st === 'out') body = outHTML();
     else if (st === 'in') body = inHTML();
     else if (st === 'acc') body = accHTML();
     else if (st === 'books') body = booksHTML();
-    else if (st === 'view') body = viewHTML() + '<div class="card form"><div class="shead">ご意見・ご要望<span class="sub">感想やほしい機能、不具合を運営に送れます</span></div><button data-act="feedback">ご意見・ご要望を送る</button></div>';
+    else if (st === 'view') body = viewHTML() + '<div class="card form"><div class="shead">ご意見・ご要望<span class="sub">感想やほしい機能、不具合を運営に送れます</span></div><button data-act="feedback">ご意見・ご要望を送る</button></div>' + otherAppsHTML();
     else if (st === 'notify') body = notifyHTML();
     else body = backupHTML();
     const cs = C.closeSettings(state);
