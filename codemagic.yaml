@@ -14,7 +14,7 @@ workflows:
       node: 20
       xcode: 26.6  # ビルド10と同じ Xcode 26（iOS 26.5 SDK）。Xcode 27 では archive に失敗するため、原因が分かるまで戻す
       cocoapods: default
-    scripts:
+    scripts: &build_scripts
       - name: 部品のインストール
         script: npm install
       - name: iOSプロジェクトを組み立てる
@@ -27,11 +27,19 @@ workflows:
           agvtool new-version -all "$BUILD_NUMBER"
       - name: アプリ（ipa）を作る
         script: |
+          set +e
           if [ -d ios/App/App.xcworkspace ]; then
             xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App
           else
             xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
           fi
+          RC=$?
+          if [ $RC -ne 0 ]; then
+            echo "===== 失敗の原因（xcodebuild のエラー行）====="
+            grep -h -E "error:|fatal error|Undefined symbol|requires a provisioning|No profiles|Signing for" /tmp/xcodebuild_logs/*.log | sort -u | head -40
+            echo "=============================================="
+          fi
+          exit $RC
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
@@ -40,3 +48,22 @@ workflows:
         auth: integration
         submit_to_testflight: false   # 外部テストの審査には出さない（内部テストのグループ「自分」に自動で届く）
         submit_to_app_store: false
+
+  # Xcode 27 で組み立てられるかを試すための作業（App Store Connect には送らない）
+  ios-xcode27-test:
+    name: 引落ナビ iOS（Xcode 27 の確認用）
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: nyukin
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.k5wvk4n6pt.nyukinnavi
+      node: 20
+      xcode: 27.2
+      cocoapods: default
+    scripts: *build_scripts
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log

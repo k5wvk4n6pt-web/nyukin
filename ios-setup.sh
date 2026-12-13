@@ -12,6 +12,27 @@ rm -rf ios
 npx cap add ios
 
 APP=ios/App/App
+echo "== 2b. 部品（Pods）も iOS 15 以上で組み立てる（Xcode 27 は iOS 15 未満を失敗にするため）"
+POD=ios/App/Podfile
+if [ -f "$POD" ]; then
+  sed -i '' "s/^platform :ios, '[0-9.]*'/platform :ios, '15.0'/" "$POD"
+  if ! grep -q "IPHONEOS_DEPLOYMENT_TARGET" "$POD"; then
+    cat >> "$POD" <<'RUBY'
+
+# 引落ナビ：すべての部品を iOS 15.0 以上にそろえる
+post_integrate do |installer|
+  installer.pods_project.targets.each do |t|
+    t.build_configurations.each do |c|
+      v = c.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' if v.nil? || v.to_f < 15.0
+    end
+  end
+  installer.pods_project.save
+end
+RUBY
+  fi
+  grep -n "platform :ios" "$POD" || true
+fi
 echo "== 3. 独自機能（Swift）と iCloud の設定を入れる"
 cp NyukinNativePlugin.swift MainViewController.swift "$APP/"
 cp App.entitlements "$APP/App.entitlements"
