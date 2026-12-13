@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.13b';
+  const APP_VERSION = '2026.12.14';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1477,13 +1477,13 @@
   }
   /** 同じ作者のほかのアプリ（App Store のページを開くだけ。家計のデータは送らない） */
   const OTHER_APPS = [
-    { name: 'Photo Pocket', sub: '写真を分類・フォルダで整理', url: 'https://apps.apple.com/jp/app/photo-pocket/id6834633908' }
+    { name: 'フォトポケット', sub: '写真を分類・フォルダで整理', url: 'https://apps.apple.com/jp/app/photo-pocket/id6834633908', icon: 'oa-photopocket.png' }
   ];
   function otherAppsHTML() {
     if (!OTHER_APPS.length) return '';
     const icon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>';
     return '<div class="card form"><div class="shead">ほかのアプリ<span class="sub">同じ作者のアプリです（App Store が開きます）</span></div>' +
-      OTHER_APPS.map(a => '<a class="otherapp" href="' + a.url + '" target="_blank" rel="noopener"><span class="oa-ic">' + icon + '</span><span class="oa-t"><b>' + esc(a.name) + '</b><small>' + esc(a.sub) + '</small></span><span class="oa-go" aria-hidden="true">›</span></a>').join('') + '</div>';
+      OTHER_APPS.map(a => '<a class="otherapp" href="' + a.url + '" target="_blank" rel="noopener"><span class="oa-ic">' + (a.icon ? '<img src="' + a.icon + '" alt="" width="48" height="48">' : icon) + '</span><span class="oa-t"><b>' + esc(a.name) + '</b><small>' + esc(a.sub) + '</small></span><span class="oa-go" aria-hidden="true">›</span></a>').join('') + '</div>';
   }
   function settingsBody(st) {
     let body = '';

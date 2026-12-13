@@ -1263,6 +1263,8 @@ input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-da
 .otherapp { display: flex; align-items: center; gap: 12px; padding: 10px 4px; text-decoration: none; color: var(--ink); border-top: 1px solid var(--line); }
 .otherapp:first-of-type { border-top: 0; }
 .otherapp .oa-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.otherapp .oa-ic:has(img) { width: 48px; height: 48px; background: none; border-radius: 12px; }
+.otherapp .oa-ic img { width: 48px; height: 48px; display: block; border-radius: 12px; }
 .otherapp .oa-t { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 .otherapp .oa-t small { color: var(--muted); font-size: 13px; }
 .otherapp .oa-go { color: var(--muted); font-size: 22px; }
