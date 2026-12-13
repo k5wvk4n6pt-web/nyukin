@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.12';
+  const APP_VERSION = '2026.12.13';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1115,8 +1115,8 @@
       (d.noRecord || d.noIncRecord ? '<p class="sub" style="margin:0">この期間は' + (d.noRecord && d.noIncRecord ? '引き落としと収入' : d.noRecord ? '引き落とし' : '収入') + 'の記録がないため、0円になっています。</p>' : '') +
       '<div class="fd-lh"><span><b>' + (side === 'in' ? '収入' : '支出') + 'の明細</b><span class="sub">' + lst.length + '件' + (rowsH.indexOf('<button') >= 0 ? '・押すと入力・訂正' : '') + '</span></span><button class="small primary" data-act="frec-add">＋ 記録を追加</button></div>' +
       (rowsH ? '<div class="fd-list">' + rowsH + '</div>' : '<p class="sub" style="margin:0">この期間の' + (side === 'in' ? '収入' : '支出') + 'はありません。</p>') +
-      '<div class="fd-tools">' + (side === 'in' ? '<button class="small" data-act="frec-back">' + proMark() + '登録している収入を記録にまとめて反映</button>' : '') + '<button class="small" data-act="frec-csv">' + proMark() + 'CSVで書き出す</button></div></div>';
-    return '<section class="flowcard"><div class="fg-legend"><span><i class="sw in"></i>収入</span><span><i class="sw out"></i>支出</span><span class="sub">棒を押すと内訳</span></div>' + svg + detail +
+      '<div class="fd-tools">' + (flowSel < 0 ? '<button class="small primary" data-act="past-batch">この期間をまとめて記録</button>' : '') + (side === 'in' ? '<button class="small" data-act="frec-back">' + proMark() + '登録している収入を記録にまとめて反映</button>' : '') + '<button class="small" data-act="frec-csv">' + proMark() + 'CSVで書き出す</button></div></div>';
+    return pastHintHTML() + '<section class="flowcard"><div class="fg-legend"><span><i class="sw in"></i>収入</span><span><i class="sw out"></i>支出</span><span class="sub">棒を押すと内訳</span></div>' + svg + detail +
       (proActive() ? '' : '<button class="fd-pronote" data-act="pro-info" data-what="過去の収支"><span class="probadge sm">プレミアム</span><span class="fd-pt">もっと前の期間の収支を見る</span><span class="fd-pc" aria-hidden="true">›</span></button>') +
       '<p class="note" style="margin:0">過ぎた日は記録した金額（引き落とし・収入）、今日からあとは登録している金額で計算しています。</p></section>';
   }
@@ -1222,6 +1222,8 @@
     main.querySelectorAll('#flowBox [data-act="pro-info"]').forEach(b => b.addEventListener('click', () => openProSheet(b.dataset.what)));
     main.querySelectorAll('[data-act="frec-add"]').forEach(b => b.addEventListener('click', () => { baseMonth(); flowSide === 'in' ? openIncEdit(null) : openHistEdit(null); }));
     main.querySelectorAll('[data-act="frec-back"]').forEach(b => b.addEventListener('click', () => { baseMonth(); flowSide === 'in' ? openIncBack() : openFixBack(); }));
+    main.querySelectorAll('[data-act="past-batch"]').forEach(b => b.addEventListener('click', () => openPastBatch(flowSel < 0 ? flowSel : -1)));
+    main.querySelectorAll('[data-act="past-hint-off"]').forEach(b => b.addEventListener('click', () => { meta.pastHintOff = true; saveMeta(); renderKeep(); }));
     main.querySelectorAll('[data-act="frec-csv"]').forEach(b => b.addEventListener('click', () => openCsvSheet(flowSide === 'in' ? 'in' : 'out', fd)));
     main.querySelectorAll('#flowBox [data-rid]').forEach(b => b.addEventListener('click', () => openIncEdit(b.dataset.rid)));
     main.querySelectorAll('#flowBox [data-hid]').forEach(b => b.addEventListener('click', () => openHistEdit(b.dataset.hid)));
@@ -2156,8 +2158,13 @@
       ? '<div class="cloudbox ok"><b>iCloudに自動でバックアップしています</b><span class="sub">最後のバックアップ：<span id="cloudAt">' + (meta.cloudAt ? stampText(meta.cloudAt).replace('更新：', '') : 'まだありません（次の入力のあとに保存します）') + '</span></span><span class="sub">機種変更しても、同じApple IDでこのアプリを入れれば戻せます。</span>' +
         (cloud.data ? '<button class="small" data-act="cloud-restore">iCloudのバックアップから復元（' + esc(cloudWhen()) + '）</button>' : '') + '</div>'
       : '<div class="cloudbox"><b>iCloudのバックアップは使えません</b><span class="sub">iPhoneの「設定」でApple IDにサインインし、iCloud Driveをオンにすると、自動でバックアップされます。それまでは下のボタンで「ファイル」に保存してください。</span></div>';
+    const moveBox = '<div class="movebox"><b>機種変更・アプリを消す前に</b><ul>' +
+      (N.isNative && cloud.available
+        ? '<li>このiPhoneのデータは、iCloudに自動でバックアップされています。</li><li>新しいiPhone（同じApple ID）でアプリを入れると、最初の画面に「iCloudのバックアップから復元」が出ます。</li>'
+        : '<li>データはこの' + (N.isNative ? 'iPhoneのアプリ' : 'ブラウザ') + 'の中だけにあります。' + (N.isNative ? 'アプリを消すと、データも消えます。' : 'Safariの履歴やWebサイトのデータを消すと、データも消えます。') + '</li><li>消す前・機種変更の前に、下の「保存する」でファイルに書き出してください。新しいiPhoneでは「復元する」でそのファイルを選びます。</li>') +
+      (N.isNative ? '' : '<li>App Store版のアプリに移すときも、ここで「保存する」で書き出し、アプリ版の「設定」→「保存」でそのファイルを読み込みます。</li>') + '</ul></div>';
     return '<section class="backup" id="sec-backup" aria-label="バックアップ"><h2>バックアップ</h2>' +
-      cloudBox +
+      cloudBox + moveBox +
       ((N.isNative && cloud.available)
         // iCloudに自動で保存しているときは、手動のファイル保存は目立たせない
         ? '<details class="manualbk"><summary><span class="mbk-t">手動のバックアップ<small>ファイルに書き出す・読み込む</small></span><span class="mbk-c" aria-hidden="true"></span></summary>' +
@@ -3077,6 +3084,82 @@
       }
     }
     return out.sort((a, b) => a.date < b.date ? -1 : 1);
+  }
+  /** 使い始めたばかりの人へ：前の期間の分も記録できることを案内（閉じたら出さない） */
+  function pastHintHTML() {
+    if (meta.pastHintOff || state.sample) return '';
+    const since = state.historySince; if (!since) return '';
+    const before = (state.history || []).some(h => h.date < since) || (state.incHistory || []).some(h => h.date < since);
+    if (before) return '';
+    return '<div class="pasthint"><b>使い始める前の分も記録できます</b><span class="sub">前の期間の引き落としや収入を、登録している項目からまとめて入れられます。口座の残高は変わりません。</span>' +
+      '<div class="btnrow"><button class="small" data-act="past-hint-off">閉じる</button><button class="small primary" data-act="past-batch">まとめて記録</button></div></div>';
+  }
+  /** 1つの締め期間について、登録している項目から記録の候補を作る（今日より前の日だけ） */
+  function pastBatchPlan(off) {
+    const T = today(), cy = C.cycle(state, T, off), tIso = isoOf(T);
+    const from = cy.from, to = cy.to, out = [];
+    const near = (a, b) => Math.abs((isoToObj(a) - isoToObj(b)) / 864e5) <= 3;
+    const hasOut = (it, iso) => (state.history || []).some(h => (h.src === it.id || h.name === it.name) && near(h.date, iso));
+    const hasIn = (it, iso) => (state.incHistory || []).some(h => (h.src === it.id || h.name === it.name) && near(h.date, iso));
+    for (const [k, kind] of [['fixed', '固定費'], ['variable', '変動費'], ['once', '1回のみ']]) for (const it of state[k] || []) {
+      if (it.hidden) continue;
+      for (const o of C.occurrencesIn(it, from, to, false)) { const iso = isoOf(o); if (iso >= tIso) continue;
+        let a = C.amountFor(it, o); if (a == null && k !== 'variable') a = it.amount;
+        out.push({ side: 'out', key: k + ':' + it.id + ':' + iso, date: iso, name: it.name, account: it.account, amount: a == null ? null : Number(a), kind, src: it.id, done: hasOut(it, iso), est: k === 'variable' });
+      }
+    }
+    for (const i of state.income || []) { if (i.hidden) continue;
+      for (const o of C.occurrencesIn(i, from, to, true)) { const iso = isoOf(o); if (iso >= tIso) continue;
+        out.push({ side: 'in', key: 'in:' + i.id + ':' + iso, date: iso, name: i.name, account: i.account, amount: i.amount == null ? null : Number(i.amount), src: i.id, done: hasIn(i, iso), est: !!i.vary });
+      }
+    }
+    out.sort((a, b) => a.side !== b.side ? (a.side === 'out' ? -1 : 1) : a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    return { from, to, list: out };
+  }
+  /** 前の期間をまとめて記録：期間を選び、項目ごとに金額を確かめて入れる（残高は変えない） */
+  function openPastBatch(off) {
+    const FROM = flowFrom(); const T = today();
+    const offs = []; for (let o = -1; o >= FROM; o--) offs.push(o);
+    if (!offs.includes(off)) off = -1;
+    const m = $('#modal');
+    const draw = () => {
+      const P = pastBatchPlan(off);
+      const row = x => '<label class="pb-row' + (x.done ? ' done' : '') + '"><input type="checkbox" data-pk="' + esc(x.key) + '"' + (x.done ? ' disabled' : x.amount != null ? ' checked' : '') + '>' +
+        '<span class="pb-d">' + md(isoToObj(x.date)) + '</span><span class="pb-n">' + esc(x.name) + '<small>' + (x.done ? '記録済み' : esc(x.account || '') + (x.est ? '・金額は要確認' : '')) + '</small></span>' +
+        (x.done ? '<span class="pb-a sub">—</span>' : '<input class="amount pb-a" data-nocalc data-pa="' + esc(x.key) + '" inputmode="numeric" autocomplete="off" value="' + yenTxt(x.amount) + '" placeholder="金額">') + '</label>';
+      const outs = P.list.filter(x => x.side === 'out'), ins = P.list.filter(x => x.side === 'in');
+      m.innerHTML = '<div class="sheet form xsheet" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">前の期間をまとめて記録</h2>' +
+        '<label>期間<select id="pb-off">' + offs.map(o => { const c = C.cycle(state, T, o); return '<option value="' + o + '"' + (o === off ? ' selected' : '') + '>' + md(c.from) + '〜' + md(c.to) + (o === -1 ? '（前回）' : '') + '</option>'; }).join('') + '</select></label>' +
+        '<p class="sub" style="margin:0">登録している項目の、この期間の分です。チェックした行を記録に入れます。金額は実際の額に直せます。口座の残高は変わりません。</p>' +
+        (outs.length ? '<h3 class="pb-h">引き落とし</h3><div class="pb-list">' + outs.map(row).join('') + '</div>' : '') +
+        (ins.length ? '<h3 class="pb-h">収入</h3><div class="pb-list">' + ins.map(row).join('') + '</div>' : '') +
+        (P.list.length ? '' : '<p class="sub">この期間に入れられる項目はありません。</p>') +
+        (proActive() ? '' : '<p class="note" style="margin:0">選べるのは直近の' + (-FROM) + '期間です（もっと前はプレミアム）。</p>') +
+        '<div class="btnrow"><button id="mCancel">やめる</button><button id="mOk" class="primary">記録に入れる</button></div></div>';
+      m.hidden = false;
+      const close = () => { m.hidden = true; m.innerHTML = ''; };
+      $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
+      $('#pb-off').addEventListener('change', e => { off = Number(e.target.value); draw(); });
+      m.querySelectorAll('[data-pa]').forEach(inp => inp.addEventListener('input', () => { const cb = m.querySelector('[data-pk="' + inp.dataset.pa + '"]'); if (cb && inp.value.trim()) cb.checked = true; }));
+      $('#mOk').onclick = () => {
+        let nOut = 0, nIn = 0, bad = false, last = null;
+        const add = [];
+        for (const x of P.list) { if (x.done) continue; const cb = m.querySelector('[data-pk="' + x.key + '"]'); if (!cb || !cb.checked) continue;
+          const v = parseAmount(m.querySelector('[data-pa="' + x.key + '"]').value); if (Number.isNaN(v) || v == null) { bad = true; continue; } add.push([x, v]); }
+        if (bad) { toast('チェックした行の金額を入れてください'); return; }
+        if (!add.length) { toast('記録に入れる行をチェックしてください'); return; }
+        for (const [x, v] of add) {
+          if (x.side === 'out') { (state.history = state.history || []).push({ id: uid('h'), date: x.date, name: x.name, account: x.account, amount: v, kind: x.kind, src: x.src, auto: false, edited: true, deductChecked: true }); nOut++; }
+          else { (state.incHistory = state.incHistory || []).push({ id: uid('r'), date: x.date, name: x.name, amount: v, src: x.src, auto: false, edited: true }); nIn++; }
+          last = x.date;
+        }
+        state.history.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+        meta.pastHintOff = true; saveMeta();
+        if (last) flowGoTo(last);
+        save(); close(); renderKeep(); toast((nOut ? '引き落とし' + nOut + '件' : '') + (nOut && nIn ? '・' : '') + (nIn ? '収入' + nIn + '件' : '') + 'を記録に入れました');
+      };
+    };
+    draw();
   }
   function openFixBack() {
     if (needPro('まとめて反映')) return;
