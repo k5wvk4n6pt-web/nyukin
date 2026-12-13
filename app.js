@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.13';
+  const APP_VERSION = '2026.12.13b';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -702,6 +702,16 @@
     if (/家賃|住宅|ローン|管理費|マンション/.test(n)) return LI.home;
     return LI.yen;
   }
+  /** アプリ版：ホーム画面のウィジェットに「次の引落日・必要な金額」を渡す（端末の中だけ。外へは送らない） */
+  let widgetLast = '';
+  function widgetPush(o) {
+    if (!N.isNative || !state || state.sample) return;
+    const bk = curBook ? curBook() : null;
+    const json = JSON.stringify(Object.assign({ v: 1, book: bk ? bk.name : '', books: books && books.list ? books.list.length : 1 }, o));
+    if (json === widgetLast) return;
+    widgetLast = json;
+    setTimeout(() => { try { N.widgetSet(Object.assign({ at: new Date().toISOString() }, JSON.parse(json))); } catch (e) { /* ウィジェットがなくても動く */ } }, 0);
+  }
   function prepTopHTML(r) {
     const T = today(), t0 = serial2(T);
     const w0 = r.windows.filter(w => w.inClose).pop() || r.windows[0];
@@ -740,6 +750,9 @@
     }
     const st = !next ? '' : afterClose ? (nearShort ? '<span class="pst warn">入金要</span>' : '') : nearShort ? '<span class="pst bad">不足あり</span>' : nearLater ? '<span class="pst warn">入金要</span>' : nearMiss ? '<span class="pst warn">未入力</span>' : '<span class="pst ok">準備OK</span>';
     const nearLab = next && afterClose ? '引落額' : '必要な金額'; // 日付は左に出ているので書かない
+    widgetPush({ next: next ? isoOf(next.date) : null, amount: nearAmt, label: nearLab,
+      status: !next ? '' : afterClose ? (nearShort ? 'warn' : '') : nearShort ? 'short' : nearLater ? 'warn' : nearMiss ? 'miss' : 'ok',
+      need: r.shortfallTotal || 0, close: w0 ? isoOf(w0.to) : null });
     const closeSum = w0 ? (r.totals[w0.key] || 0) : 0;
     const hero = '<button class="herocard' + (meta.prepPanel === 'due' ? ' on' : '') + '" data-panel-btn="due" aria-expanded="' + (meta.prepPanel === 'due') + '">' +
       '<span class="hc-l"><span class="hc-lab">次の引落日' + (next ? '<b class="hc-date num">' + md(next.date) + '</b>' : '') + '</span><span class="hc-days num">' + (days == null ? '—' : days === 0 ? '今日' : '<small class="pre">あと</small>' + days + '<small>日</small>') + '</span></span>' +

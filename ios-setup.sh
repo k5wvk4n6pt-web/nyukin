@@ -46,6 +46,18 @@ if ! grep -q 'customClass="MainViewController"' "$STORY"; then
   exit 1
 fi
 
+if [ "${WITH_WIDGET:-0}" = "1" ]; then
+  echo "== 3b. ホーム画面のウィジェット"
+  W=ios/App/HikiotoshiWidget
+  mkdir -p "$W"
+  cp HikiotoshiWidget.swift "$W/HikiotoshiWidget.swift"
+  cp HikiotoshiWidget-Info.plist "$W/Info.plist"
+  cp HikiotoshiWidget.entitlements "$W/HikiotoshiWidget.entitlements"
+  # アプリ本体にも、ウィジェットと共有する App Group を付ける
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" "$APP/App.entitlements"
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups:0 string group.com.k5wvk4n6pt.nyukinnavi" "$APP/App.entitlements"
+fi
+
 echo "== 4. アイコン"
 ICON="$APP/Assets.xcassets/AppIcon.appiconset"
 rm -f "$ICON"/*.png

@@ -73,6 +73,7 @@
     /** アイコンを変える（iPhoneが確認のメッセージを出す） */
     async iconSet(name) { if (!plugin) return false; try { const r = await plugin.iconSet({ name }); return !!(r && r.ok); } catch (e) { return false; } },
     /** App Storeの評価画面（Apple純正）をお願いする。出すかどうかはiOSが決める */
+    async widgetSet(obj) { if (!plugin || !plugin.widgetSet) return false; try { await plugin.widgetSet({ json: JSON.stringify(obj) }); return true; } catch (e) { return false; } },
     async askReview() { if (!plugin) return false; try { await plugin.askReview(); return true; } catch (e) { return false; } },
     /** ファイルを共有シートで保存。true=保存した / false=やめた */
     async shareFile(filename, text) {

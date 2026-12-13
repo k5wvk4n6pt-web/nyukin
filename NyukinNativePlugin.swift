@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import Capacitor
 import StoreKit
+import WidgetKit
 
 /// 引落ナビのアプリ版だけの機能
 /// - 端末の設定領域（UserDefaults）への二重保存
@@ -25,7 +26,8 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "proRestore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "iconGet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "iconSet", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "askReview", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "askReview", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetSet", returnType: CAPPluginReturnPromise)
     ]
     private let iconNames: [String: String] = ["pink": "AppIconPink", "green": "AppIconGreen", "purple": "AppIconPurple", "orange": "AppIconOrange"]
     /// App Store Connect で作る「非消耗型」のアプリ内課金の製品ID
@@ -46,6 +48,19 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
         }
+    }
+
+    // MARK: ホーム画面のウィジェット（App Group の共有領域に書く。外部へは送らない）
+
+    /// ウィジェットと共有する場所（Apple Developer で作る App Group と同じ名前）
+    static let appGroup = "group.com.k5wvk4n6pt.nyukinnavi"
+
+    @objc func widgetSet(_ call: CAPPluginCall) {
+        guard let json = call.getString("json") else { call.reject("json がありません"); return }
+        guard let shared = UserDefaults(suiteName: NyukinNativePlugin.appGroup) else { call.resolve(["ok": false]); return }
+        shared.set(json, forKey: "widget.v1")
+        if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        call.resolve(["ok": true])
     }
 
     // MARK: ホーム画面のアイコン（プレミアム・アプリの色とそろえる）
