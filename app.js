@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.14';
+  const APP_VERSION = '2026.12.15';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -702,6 +702,24 @@
     if (/家賃|住宅|ローン|管理費|マンション/.test(n)) return LI.home;
     return LI.yen;
   }
+  /** 引落タブの一番上：今日の引き落とし。済んだら自分で「完了」を押す（押さなければ翌日に自動で残高から引く） */
+  function todayDueHTML() {
+    if (!state) return '';
+    const iso = isoToday();
+    const hid = new Set(state.hiddenAccounts || []);
+    const list = (state.history || []).filter(h => h.date === iso && h.src && h.amount && !hid.has(h.account));
+    if (!list.length) return '';
+    const left = list.filter(h => !h.paid).length;
+    const rows = list.map(h => {
+      const bb = state.balances[h.account]; const hasB = bb && bb.amount != null;
+      const btn = h.paid
+        ? '<span class="td-ok">✓ 完了</span><button class="small" data-tunpaid="' + esc(h.src) + '">取り消す</button>'
+        : hasB ? '<button class="small primary" data-tpaid="' + esc(h.src) + '">完了</button>'
+          : '<button class="small" data-tgobal="' + esc(h.account) + '">残高を入れる</button>';
+      return '<div class="td-row' + (h.paid ? ' paid' : '') + '"><span class="td-n">' + esc(h.name) + '<small>' + esc(h.account) + '</small></span><span class="td-a num">¥' + nf.format(h.amount) + '</span><span class="td-b">' + btn + '</span></div>';
+    }).join('');
+    return '<section class="todaydue"><div class="td-h"><b>今日の引き落とし</b><span class="sub">' + (left ? '引き落としが済んだら「完了」を押してください' : 'すべて完了しました') + '</span></div>' + rows + '</section>';
+  }
   /** アプリ版：ホーム画面のウィジェットに「次の引落日・必要な金額」を渡す（端末の中だけ。外へは送らない） */
   let widgetLast = '';
   function widgetPush(o) {
@@ -766,7 +784,7 @@
       '<div class="ncard">' + (rows || '<p class="sub" style="margin:0;padding:14px">これからの引き落としはありません。</p>') + '</div></section>';
     // 青枠を押したときの中身は、青枠のすぐ下につなげて開く（下の「引落予定」などと見分けやすく）
     const drop = '<div class="ppanel duedrop" data-panel="due"' + (meta.prepPanel === 'due' ? '' : ' hidden') + '>' + dueHTML(r) + '</div>';
-    return { top: hero + drop + quick, near };
+    return { top: todayDueHTML() + hero + drop + quick, near };
   }
   /** 「○日までに必要な金額」を押したとき：期限までの引き落としを口座ごとに、準備OK／不足ありで表示 */
   /** 直近の引落日の分を、口座ごとに（何がいくら引かれて、残高はいくらになるか） */
@@ -866,6 +884,9 @@
     return '';
   }
   function bindPrepTop() {
+    main.querySelectorAll('[data-tpaid]').forEach(b => b.addEventListener('click', () => openPaid(b.dataset.tpaid)));
+    main.querySelectorAll('[data-tunpaid]').forEach(b => b.addEventListener('click', () => unPaid(b.dataset.tunpaid)));
+    main.querySelectorAll('[data-tgobal]').forEach(b => b.addEventListener('click', () => goBalance(b.dataset.tgobal)));
     main.querySelectorAll('[data-act="xfer-any"]').forEach(b => { if (b._x) return; b._x = 1; b.addEventListener('click', () => { if (accountCatalog().length < 2) { toast('口座が2つ以上必要です'); return; } openTransfer('', ''); }); });
 
     main.querySelectorAll('[data-act="go-variable"]').forEach(b => b.addEventListener('click', () => { meta.page = 'variable'; meta.reorder = null; saveMeta(); renderAll(); window.scrollTo(0, 0); }));
@@ -1173,11 +1194,7 @@
     main.querySelectorAll('[data-paid]').forEach(b => b.addEventListener('click', () => openPaid(b.dataset.paid)));
     main.querySelectorAll('[data-samt]').forEach(b => b.addEventListener('click', () => openSchedAmount(b.dataset.samt, b.dataset.sdate)));
     main.querySelectorAll('[data-shid]').forEach(b => b.addEventListener('click', () => openHistEdit(b.dataset.shid)));
-    main.querySelectorAll('[data-unpaid]').forEach(b => b.addEventListener('click', () => {
-      const h = (state.history || []).find(x => x.src === b.dataset.unpaid && x.date === isoToday()); if (!h) return;
-      if (h.deducted) { const bal = state.balances[h.account]; if (bal && bal.amount != null) bal.amount += h.amount; }
-      h.paid = false; h.deducted = false; h.deductChecked = true; save(); renderKeep(); toast('「' + h.name + '」の引落完了を取り消しました' + (h.amount ? '' : ''));
-    }));
+    main.querySelectorAll('[data-unpaid]').forEach(b => b.addEventListener('click', () => unPaid(b.dataset.unpaid)));
   }
   /** 引落予定から、これからの引き落としの金額を入れる（変動費・1回のみ） */
   function openSchedAmount(src, dateIso) {
@@ -1202,6 +1219,11 @@
     };
   }
   /** 当日の引き落としを「完了」にする（残高から引くか、もう直したかを選ぶ） */
+  function unPaid(src) {
+    const h = (state.history || []).find(x => x.src === src && x.date === isoToday()); if (!h) return;
+    if (h.deducted) { const bal = state.balances[h.account]; if (bal && bal.amount != null) bal.amount += h.amount; }
+    h.paid = false; h.deducted = false; h.deductChecked = false; save(); renderKeep(); toast('「' + h.name + '」の引落完了を取り消しました');
+  }
   function openPaid(src) {
     const h = (state.history || []).find(x => x.src === src && x.date === isoToday()); if (!h) return;
     const bal = state.balances[h.account]; const hasBal = bal && bal.amount != null;
@@ -1667,7 +1689,7 @@
         '<label class="check"><input type="checkbox" data-act="accsurplus"' + (exclSurplus().includes(a) ? '' : ' checked') + '>合計に含める（合計残高・余りの合計）</label>' +
         hideBtn(hiddenAcc().includes(a), 'acchide') +
         '<button class="danger small" data-act="accdel">削除</button></div>').join('');
-    const autoSw = '<div class="card form autodeduct"><label class="switchrow"><span><b>引落日になったら残高から引く</b><small>引落日になると（日付が変わったら）、アプリを開いたときに自動で残高から引きます。残高が足りない口座と、引落日以降に残高を入れ直した口座は引きません。そのときは引落予定の「引落完了」で引けます</small></span><input type="checkbox" id="autoDeduct" role="switch"' + (state.autoDeduct !== false ? ' checked' : '') + '></label></div>';
+    const autoSw = '<div class="card form autodeduct"><label class="switchrow"><span><b>引落日になったら残高から引く</b><small>引落日の当日は、「引落」タブの一番上の「完了」を押すと残高から引きます。押さなかった分は、翌日アプリを開いたときに自動で引きます。残高が足りない口座と、引落日以降に残高を入れ直した口座は引きません</small></span><input type="checkbox" id="autoDeduct" role="switch"' + (state.autoDeduct !== false ? ' checked' : '') + '></label></div>';
     const grpCard = on ? '' : '<div class="card form grpset"><div class="shead">口座のグループ<span class="sub">いくつかの口座の必要額と残高合計をまとめて見られます（例：楽天の夫婦口座）。口座残高の画面に出ます</span></div>' +
       ((state.accGroups || []).length ? '<div class="grplist">' + state.accGroups.map(g => '<div class="grpitem" data-grp="' + esc(g.id) + '"><div class="gi-main"><b>' + esc(g.name) + '</b><span class="sub">' + (g.accounts.length ? g.accounts.map(esc).join('・') : '口座なし') + '</span></div>' +
         '<button class="small" data-act="grpedit">編集</button><button class="small danger" data-act="grpdel">削除</button></div>').join('') + '</div>' : '') +
@@ -2777,14 +2799,14 @@
     if (state.autoDeduct === false) return;
     const done = {}, skip = {};
     for (const h of state.history || []) {
-      if (!h.auto || h.deductChecked || h.paid || h.date < state.deductSince || h.date > todayIso) continue; // 引落日になったら（日付が変わったら）引く
+      if (!h.auto || h.deductChecked || h.paid || h.date < state.deductSince || h.date >= todayIso) continue; // 引落日の翌日になったら引く（当日は「引落完了」を押して引く）
       h.deductChecked = true;
       if (h.amount == null || h.amount === 0) continue;
       const b = state.balances[h.account];
       if (!b || b.amount == null) continue;
       if (b.updatedAt && localIso(b.updatedAt) >= h.date) continue; // 引落日以降に残高を入れ直している
       if (b.amount < h.amount) { h.lackSkip = true; skip[h.account] = (skip[h.account] || 0) + h.amount; continue; } // 残高不足：引き落とされていないはずなので引かない
-      b.amount -= h.amount; h.deducted = true; if (h.date === todayIso) h.paid = true; // 今日の分は引落完了の扱い
+      b.amount -= h.amount; h.deducted = true; h.paid = true; // 過ぎた日の分は引落完了の扱い
       done[h.account] = (done[h.account] || 0) + h.amount;
     }
     const keys = Object.keys(done), sk = Object.keys(skip);

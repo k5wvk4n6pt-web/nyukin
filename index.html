@@ -1283,6 +1283,16 @@ input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-da
 .movebox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-size: 14px; }
 .movebox ul { margin: 6px 0 0; padding-left: 1.2em; color: var(--muted); }
 .movebox li { margin: 2px 0; }
+.todaydue { background: var(--surface); border: 2px solid var(--accent); border-radius: 16px; padding: 10px 14px; margin: 0 0 12px; }
+.todaydue .td-h { display: flex; flex-direction: column; margin-bottom: 4px; }
+.todaydue .td-h b { font-size: 16px; }
+.todaydue .td-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.todaydue .td-n { display: flex; flex-direction: column; min-width: 0; font-weight: 700; }
+.todaydue .td-n small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.todaydue .td-a { font-weight: 800; }
+.todaydue .td-b { display: flex; align-items: center; gap: 6px; }
+.todaydue .td-ok { color: var(--ok, #1f8f55); font-weight: 800; font-size: 14px; }
+.todaydue .td-row.paid .td-n, .todaydue .td-row.paid .td-a { opacity: .6; }
 .fd-lh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .fd-lh b { color: var(--navy); font-size: 15px; }
 .fd-lh .sub { font-size: 12px; }
