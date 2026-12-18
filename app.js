@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.15';
+  const APP_VERSION = '2026.12.19';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1056,7 +1056,8 @@
     const fIso = isoOf(cy.from), toIso = isoOf(cy.to);
     const items = []; let expense = 0, unentered = 0, recorded = false;
     for (const h of state.history || []) {
-      if (h.date < fIso || h.date > toIso || h.date >= tIso) continue;
+      // 今日からあとの日付は、自分で追加・直した記録だけ数える（自動の記録は下の予定と同じなので数えない）
+      if (h.date < fIso || h.date > toIso || (h.date >= tIso && h.auto && !h.edited)) continue;
       recorded = true;
       if (h.amount == null) { unentered++; items.push({ name: h.name, account: h.account, date: h.date, amount: null, past: true, hid: h.id }); continue; }
       expense += h.amount; items.push({ name: h.name, account: h.account, date: h.date, amount: h.amount, past: true, hid: h.id });
@@ -1068,6 +1069,8 @@
         if (it.hidden || hiddenAcc.has(it.account) || !state.accounts.includes(it.account)) continue;
         for (const o of C.occurrencesIn(it, from, cy.to, false)) {
           const amt = C.amountFor(it, o); if (amt === 0) continue;
+          const oIso = isoOf(o);
+          if ((state.history || []).some(h => h.date === oIso && (h.src === it.id || (!h.src && h.name === it.name && h.account === it.account)) && !(h.auto && !h.edited))) continue; // 自分で記録した分と二重にしない
           const ed = C.amountFor(Object.assign({}, it, { amount: 0 }), o) === 0; // この回の金額を入れられるか（変動費は「○月分」の回だけ）
           if (amt == null) { unentered++; items.push({ name: it.name, account: it.account, date: isoOf(o), amount: null, past: false, src: it.id, kind: k, ed }); continue; }
           expense += amt; items.push({ name: it.name, account: it.account, date: isoOf(o), amount: amt, past: false, src: it.id, kind: k, ed });
@@ -3087,7 +3090,7 @@
       if (h) Object.assign(h, { name, amount: v, date, account: acc, kind, edited: true });
       else (state.history = state.history || []).push({ id: uid('h'), date, name, account: acc, amount: v, kind, src: null, auto: false, edited: false });
       state.history.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
-      histMonth = ymOf(date); save(); close(); renderKeep(); toast(h ? '記録を直しました' : '記録を追加しました');
+      histMonth = ymOf(date); flowGoTo(date); save(); close(); renderKeep(); toast(h ? '記録を直しました' : '記録を追加しました');
     };
   }
   /** 固定費を、過去の月の記録にまとめて入れる（同じ日・同じ項目の記録があれば入れない。残高からは引かない） */
