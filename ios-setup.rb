@@ -1,7 +1,7 @@
 # 引落ナビ：Xcodeプロジェクトに独自のSwiftファイルとiCloudの設定を登録する
 require 'xcodeproj'
 
-VERSION = '1.3.0'
+VERSION = '1.3.1'
 path = 'ios/App/App.xcodeproj'
 project = Xcodeproj::Project.open(path)
 target = project.targets.find { |t| t.name == 'App' } or abort('エラー：App ターゲットが見つかりません')
