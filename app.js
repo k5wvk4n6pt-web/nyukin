@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.28c';
+  const APP_VERSION = '2026.12.28d';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1172,7 +1172,7 @@
     const detail = '<div class="flowdet"><div class="fd-h"><b>' + md(d.from) + '〜' + md(d.to) + '</b><span class="sub">（' + md(d.from) + 'から）</span></div>' +
       '<div class="fd-grid">' + sideTab('in', '収入', d.income, d.incomeMissing) + sideTab('out', '支出', d.expense, d.unentered) +
       '<div class="' + (neg ? 'neg' : 'pos') + '"><span class="k">差し引き</span><span class="v num">' + (neg ? '−' : '＋') + nf.format(Math.abs(d.diff)) + '<small>円</small></span></div></div>' +
-      (side === 'out' ? pieHTML(d.items) : '') +
+      (side === 'out' ? (proActive() ? pieHTML(d.items) : '<button class="fd-pronote" data-act="pro-info" data-what="支出の内訳グラフ"><span class="probadge sm">プレミアム</span><span class="fd-pt">支出の内訳を円グラフで見る</span><span class="fd-pc" aria-hidden="true">›</span></button>') : '') +
       (d.noRecord || d.noIncRecord ? '<p class="sub" style="margin:0">この期間は' + (d.noRecord && d.noIncRecord ? '引き落としと収入' : d.noRecord ? '引き落とし' : '収入') + 'の記録がないため、0円になっています。</p>' : '') +
       '<div class="fd-lh"><span><b>' + (side === 'in' ? '収入' : '支出') + 'の明細</b><span class="sub">' + lst.length + '件' + (rowsH.indexOf('<button') >= 0 ? '・押すと入力・訂正' : '') + '</span></span><button class="small primary" data-act="frec-add">＋ 記録を追加</button></div>' +
       (rowsH ? '<div class="fd-list">' + rowsH + '</div>' : '<p class="sub" style="margin:0">この期間の' + (side === 'in' ? '収入' : '支出') + 'はありません。</p>') +
@@ -1843,7 +1843,7 @@
     if (!(N.isNative && N.proStatus)) return '<p class="note"><span class="probadge">プレミアム</span> ' + esc(what) + 'は、<b>iPhoneアプリ版（App Store）のプレミアム</b>で使えます。' + (what === '引落前のお知らせ' ? '' : '<button class="linkbtn" data-act="owner-code">コードをお持ちの方</button>') + '</p>';
     if (pro.owned) return '<p class="proline ok">✓ プレミアムをご利用中です。ありがとうございます。</p>';
     return '<div class="procard"><div class="protitle"><span class="probadge">プレミアム</span>' + esc(what) + 'はプレミアムの機能です</div>' +
-      '<p class="sub">一度購入すれば、ずっと使えます（買い切り・月額料金なし）。プレミアムでは「お知らせの細かい設定（当日・2日前・時刻・金額）」「アプリの色・アイコン」「帳簿の追加（家族の分など）」「過去の収支」「CSVの書き出し」「まとめて反映」が使えます。同じApple IDなら機種変更しても使えます。</p>' +
+      '<p class="sub">一度購入すれば、ずっと使えます（買い切り・月額料金なし）。プレミアムでは「お知らせの細かい設定（当日・2日前・時刻・金額）」「アプリの色・アイコン」「帳簿の追加（家族の分など）」「過去の収支」「支出の内訳グラフ」「CSVの書き出し」「まとめて反映」が使えます。同じApple IDなら機種変更しても使えます。</p>' +
       '<div class="btnrow"><button class="primary" data-act="pro-buy"' + (pro.busy || (pro.checked && !pro.available) ? ' disabled' : '') + '>' + (pro.busy ? '処理中…' : pro.price ? pro.price + 'で購入する' : pro.checked ? '現在購入できません' : '確認中…') + '</button>' +
       '<button data-act="pro-restore"' + (pro.busy ? ' disabled' : '') + '>購入を復元</button></div></div>';
   }
@@ -1855,7 +1855,7 @@
     const m = $('#modal');
     const draw = () => {
       m.innerHTML = '<div class="sheet form prosheet" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt"><span class="probadge">プレミアム</span> ' + esc(what) + '</h2>' +
-        proHTML(what) + (N.isNative && N.proStatus ? '' : '<p class="sub" style="margin:0">プレミアムでできること：お知らせの細かい設定（当日・2日前・時刻・金額）、アプリの色・アイコン、帳簿の追加（家族の分など）、過去の収支、CSVの書き出し、まとめて反映</p>') +
+        proHTML(what) + (N.isNative && N.proStatus ? '' : '<p class="sub" style="margin:0">プレミアムでできること：お知らせの細かい設定（当日・2日前・時刻・金額）、アプリの色・アイコン、帳簿の追加（家族の分など）、過去の収支、支出の内訳グラフ、CSVの書き出し、まとめて反映</p>') +
         '<div class="btnrow"><button id="mCancel">閉じる</button></div></div>';
       m.hidden = false;
       $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
