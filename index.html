@@ -1318,6 +1318,18 @@ button.cal-d { cursor: pointer; }
 .cal-d.sel { background: var(--accent); opacity: 1; }
 .cal-d.sel .cal-n, .cal-d.sel .cal-a { color: #fff; }
 .cal-day { margin-top: 10px; }
+.piebox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.pie-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.pie-b { display: flex; align-items: center; gap: 12px; }
+.pie { width: 128px; height: 128px; flex: 0 0 auto; }
+.pie-k { font-size: 11px; fill: var(--muted); }
+.pie-v { font-size: 13px; font-weight: 800; fill: var(--ink); }
+.pie-l { list-style: none; margin: 0; padding: 0; flex: 1 1 auto; min-width: 0; font-size: 13px; }
+.pie-l li { display: grid; grid-template-columns: 10px 1fr auto; column-gap: 6px; align-items: center; padding: 3px 0; }
+.pie-l i { width: 10px; height: 10px; border-radius: 3px; }
+.pie-l .pl-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-l .pl-p { font-weight: 700; }
+.pie-l .pl-v { grid-column: 2 / 4; font-size: 11px; color: var(--muted); margin-top: -2px; }
 .fd-lh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .fd-lh b { color: var(--navy); font-size: 15px; }
 .fd-lh .sub { font-size: 12px; }

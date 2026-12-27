@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.28b';
+  const APP_VERSION = '2026.12.28c';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1172,6 +1172,7 @@
     const detail = '<div class="flowdet"><div class="fd-h"><b>' + md(d.from) + '〜' + md(d.to) + '</b><span class="sub">（' + md(d.from) + 'から）</span></div>' +
       '<div class="fd-grid">' + sideTab('in', '収入', d.income, d.incomeMissing) + sideTab('out', '支出', d.expense, d.unentered) +
       '<div class="' + (neg ? 'neg' : 'pos') + '"><span class="k">差し引き</span><span class="v num">' + (neg ? '−' : '＋') + nf.format(Math.abs(d.diff)) + '<small>円</small></span></div></div>' +
+      (side === 'out' ? pieHTML(d.items) : '') +
       (d.noRecord || d.noIncRecord ? '<p class="sub" style="margin:0">この期間は' + (d.noRecord && d.noIncRecord ? '引き落としと収入' : d.noRecord ? '引き落とし' : '収入') + 'の記録がないため、0円になっています。</p>' : '') +
       '<div class="fd-lh"><span><b>' + (side === 'in' ? '収入' : '支出') + 'の明細</b><span class="sub">' + lst.length + '件' + (rowsH.indexOf('<button') >= 0 ? '・押すと入力・訂正' : '') + '</span></span><button class="small primary" data-act="frec-add">＋ 記録を追加</button></div>' +
       (rowsH ? '<div class="fd-list">' + rowsH + '</div>' : '<p class="sub" style="margin:0">この期間の' + (side === 'in' ? '収入' : '支出') + 'はありません。</p>') +
@@ -1179,6 +1180,27 @@
     return pastHintHTML() + '<section class="flowcard"><div class="fg-legend"><span><i class="sw in"></i>収入</span><span><i class="sw out"></i>支出</span><span class="sub">棒を押すと内訳</span></div>' + svg + detail +
       (proActive() ? '' : '<button class="fd-pronote" data-act="pro-info" data-what="過去の収支"><span class="probadge sm">プレミアム</span><span class="fd-pt">もっと前の期間の収支を見る</span><span class="fd-pc" aria-hidden="true">›</span></button>') +
       '<p class="note" style="margin:0">過ぎた日は記録した金額（引き落とし・収入）、今日からあとは登録している金額で計算しています。</p></section>';
+  }
+  /** 支出の内訳（項目ごとのドーナツグラフ）。多い順に6つ、残りは「その他」 */
+  const PIE_COL = ['#2F6FDE', '#F2A33A', '#2BA88C', '#E2577A', '#8A63D2', '#4FB3E8', '#A7B0BF'];
+  function pieHTML(items) {
+    const m = new Map(); let tot = 0;
+    for (const x of items) { if (!x.amount || x.amount < 0) continue; m.set(x.name, (m.get(x.name) || 0) + x.amount); tot += x.amount; }
+    if (!tot || m.size < 2) return '';
+    let arr = [...m].sort((a, b) => b[1] - a[1]);
+    if (arr.length > 7) { const rest = arr.slice(6).reduce((s, x) => s + x[1], 0); arr = arr.slice(0, 6).concat([['その他（' + (m.size - 6) + '項目）', rest]]); }
+    const R = 54, r = 34, c = 70; let ang = -Math.PI / 2, paths = '';
+    const pt = (rad, a) => (c + rad * Math.cos(a)).toFixed(2) + ',' + (c + rad * Math.sin(a)).toFixed(2);
+    arr.forEach((x, i) => {
+      const f = x[1] / tot, a2 = ang + f * Math.PI * 2, col = PIE_COL[Math.min(i, PIE_COL.length - 1)];
+      if (f >= 0.9999) paths += '<circle cx="' + c + '" cy="' + c + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + col + '" stroke-width="' + (R - r) + '"/>';
+      else { const big = f > 0.5 ? 1 : 0; paths += '<path fill="' + col + '" d="M' + pt(R, ang) + 'A' + R + ',' + R + ' 0 ' + big + ' 1 ' + pt(R, a2) + 'L' + pt(r, a2) + 'A' + r + ',' + r + ' 0 ' + big + ' 0 ' + pt(r, ang) + 'Z"/>'; }
+      ang = a2;
+    });
+    const man = tot >= 10000 ? (Math.round(tot / 1000) / 10) + '万' : nf.format(tot);
+    const svg = '<svg class="pie" viewBox="0 0 140 140" role="img" aria-label="支出の内訳">' + paths + '<text x="70" y="66" text-anchor="middle" class="pie-k">支出</text><text x="70" y="84" text-anchor="middle" class="pie-v">' + man + '円</text></svg>';
+    const leg = arr.map((x, i) => '<li><i style="background:' + PIE_COL[Math.min(i, PIE_COL.length - 1)] + '"></i><span class="pl-n">' + esc(x[0]) + '</span><span class="pl-p num">' + Math.round(x[1] / tot * 100) + '%</span><span class="pl-v num">' + nf.format(x[1]) + '円</span></li>').join('');
+    return '<div class="piebox"><div class="pie-h"><b>支出の内訳</b><span class="sub">項目ごと・金額の入っている分</span></div><div class="pie-b">' + svg + '<ul class="pie-l">' + leg + '</ul></div></div>';
   }
   /* ---------- 締め期間ごとの引落予定 ---------- */
   let schedOff = 0, schedSel = null; // schedSel：カレンダーで選んだ日
