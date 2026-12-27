@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.19';
+  const APP_VERSION = '2026.12.28';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -877,13 +877,36 @@
       }
       const miss = r.banks.filter(b => b.dueActive && b.balance == null).map(b => '<button class="pn-row" data-gobal="' + esc(b.name) + '"><span>' + esc(b.name) + '</span><b class="num pn-miss">残高未入力</b><span class="pn-chev" aria-hidden="true">›</span></button>').join('');
       return '<div class="pnotice warn"><span class="pn-i" aria-hidden="true">i</span><div class="pn-body"><span>' + head + '</span>' +
-        '<div class="pn-list">' + rows.map(({ b, amt, sub }) => '<button class="pn-row" data-gobal="' + esc(b.name) + '"><span>' + esc(b.name) + (sub ? '<small>' + sub + '</small>' : '') + '</span><b class="num">¥' + nf.format(amt) + ' 不足</b><span class="pn-chev" aria-hidden="true">›</span></button>').join('') + miss + '</div></div></div>';
+        '<div class="pn-list">' + rows.map(({ b, amt, sub }) => '<div class="pn-row2"><button class="pn-row" data-gobal="' + esc(b.name) + '"><span>' + esc(b.name) + (sub ? '<small>' + sub + '</small>' : '') + '</span><b class="num">¥' + nf.format(amt) + ' 不足</b><span class="pn-chev" aria-hidden="true">›</span></button>' +
+          (b.balance != null ? '<button class="small pn-dep" data-dep="' + esc(b.name) + '" data-depamt="' + amt + '">入金した</button>' : '') + '</div>').join('') + miss + '</div></div></div>';
     }
     if (missing) return '<button class="pnotice info" data-goto="balance"><span class="pn-i" aria-hidden="true">i</span><span>残高を入れると、入金が必要か分かります（未入力 ' + missing + '口座）</span><span class="pn-chev" aria-hidden="true">›</span></button>';
     if (r.dueCount) return '<div class="pnotice ok"><span class="pn-i" aria-hidden="true">✓</span><span>' + by + '締めまでに必要な金額 <b class="num">¥' + nf.format(w0 ? (r.totals[w0.key] || 0) : 0) + '</b><small class="pn-ok2">残高は足りています</small></span></div>';
     return '';
   }
+  /** 「入金した」：不足の口座に入金したら、残高に足す（ほかの口座から移したときは口座間の移動へ） */
+  function openDeposit(name, amt) {
+    const m = $('#modal'); const b = state.balances[name] || (state.balances[name] = { amount: null, updatedAt: null });
+    m.innerHTML = '<div class="sheet form" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">「' + esc(name) + '」に入金した</h2>' +
+      '<p class="sub" style="margin:0">入金した金額を、この口座の残高に足します。今の残高：' + (b.amount == null ? '未入力' : nf.format(b.amount) + '円') + '</p>' +
+      '<label>入金した金額<input class="amount wide" id="dp-amt" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + yenTxt(amt) + '"></label>' +
+      '<div class="xprev" id="dp-prev"></div>' +
+      '<button class="linkish" id="dp-xfer" style="align-self:flex-start">ほかの口座から移したときは、こちら（両方の残高を直します）</button>' +
+      '<div class="btnrow"><button id="mCancel">やめる</button><button id="mOk" class="primary">残高に足す</button></div></div>';
+    m.hidden = false;
+    const close = () => { m.hidden = true; m.innerHTML = ''; };
+    $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
+    const prev = () => { const v = parseAmount($('#dp-amt').value); $('#dp-prev').innerHTML = b.amount != null && v > 0 ? '残高：' + nf.format(b.amount) + ' → <b class="num">' + nf.format(b.amount + v) + '円</b>' : ''; return v; };
+    $('#dp-amt').addEventListener('input', prev); prev();
+    $('#dp-xfer').onclick = () => { close(); openTransfer(name, ''); };
+    $('#mOk').onclick = () => {
+      const v = prev(); if (!(v > 0)) { toast('入金した金額を入れてください'); return; }
+      b.amount = (b.amount || 0) + v; b.updatedAt = new Date().toISOString();
+      save(); close(); renderKeep(); toast('「' + name + '」の残高に ¥' + nf.format(v) + ' を足しました');
+    };
+  }
   function bindPrepTop() {
+    main.querySelectorAll('[data-dep]').forEach(b => b.addEventListener('click', () => openDeposit(b.dataset.dep, Number(b.dataset.depamt) || 0)));
     main.querySelectorAll('[data-tpaid]').forEach(b => b.addEventListener('click', () => openPaid(b.dataset.tpaid)));
     main.querySelectorAll('[data-tunpaid]').forEach(b => b.addEventListener('click', () => unPaid(b.dataset.tunpaid)));
     main.querySelectorAll('[data-tgobal]').forEach(b => b.addEventListener('click', () => goBalance(b.dataset.tgobal)));
@@ -1158,7 +1181,7 @@
       '<p class="note" style="margin:0">過ぎた日は記録した金額（引き落とし・収入）、今日からあとは登録している金額で計算しています。</p></section>';
   }
   /* ---------- 締め期間ごとの引落予定 ---------- */
-  let schedOff = 0;
+  let schedOff = 0, schedSel = null; // schedSel：カレンダーで選んだ日
   function schedHTML() {
     const d = flowData(schedOff);
     const label = schedOff === 0 ? '今回' : schedOff === -1 ? '前回' : schedOff === 1 ? '次回' : schedOff > 0 ? schedOff + '回あと' : -schedOff + '回前';
@@ -1186,13 +1209,41 @@
     const rows = (upList.length ? '<div class="sc-grp up"><div class="sc-gh"><span>これからの引き落とし</span><span class="num">' + upList.length + '件・¥' + nf.format(sumOf(upList)) + '</span></div>' + upList.map(rowOf).join('') + '</div>' : '') +
       (doneList.length ? '<div class="sc-grp donegrp"><div class="sc-gh"><span>✓ 引落済み</span><span class="num">' + doneList.length + '件・¥' + nf.format(sumOf(doneList)) + '</span></div>' + doneList.map(rowOf).join('') + '</div>' : '');
     return '<section class="schedcard"><div class="sc-nav"><button class="small" data-sched="-1" aria-label="前の締め期間">‹</button><div class="sc-t"><b>' + label + '（' + md(d.to) + '締め）</b><span class="sub">' + md(d.from) + '〜' + md(d.to) + '</span></div><button class="small" data-sched="1" aria-label="次の締め期間">›</button></div>' +
-      (rows ? '<div class="sc-list">' + rows + '</div>' : '<p class="sub" style="margin:0;padding:8px 2px">この期間の引き落としはありません。</p>') +
+      '<div class="seg sc-view" role="tablist" aria-label="表示のしかた"><button role="tab" data-schedview="list" class="' + (meta.schedView === 'cal' ? '' : 'on') + '" aria-selected="' + (meta.schedView !== 'cal') + '">一覧</button><button role="tab" data-schedview="cal" class="' + (meta.schedView === 'cal' ? 'on' : '') + '" aria-selected="' + (meta.schedView === 'cal') + '">カレンダー</button></div>' +
+      (meta.schedView === 'cal' ? schedCalHTML(d, list, rowOf, tIso)
+        : rows ? '<div class="sc-list">' + rows + '</div>' : '<p class="sub" style="margin:0;padding:8px 2px">この期間の引き落としはありません。</p>') +
       '<div class="sc-total"><span>合計 ' + list.length + '件</span><b class="num">¥' + nf.format(d.expense) + '</b></div>' +
       (d.unentered ? '<p class="flag" style="margin:0">金額未入力が ' + d.unentered + '件あります（合計に入っていません）</p>' : '') +
       (d.noRecord ? '<p class="sub" style="margin:0">この期間は記録がないため、引き落としを表示できません（記録は使い始めた日から残ります）。</p>' : '') +
       '<p class="note" style="margin:0">過ぎた日は記録した金額、今日からあとは登録している内容から表示しています。</p></section>';
   }
+  /** 引落予定のカレンダー：日ごとの引き落とし合計。日を押すとその日の明細 */
+  function schedCalHTML(d, list, rowOf, tIso) {
+    const fIso = isoOf(d.from), eIso = isoOf(d.to);
+    const by = {}; for (const x of list) { const o = by[x.date] || (by[x.date] = { sum: 0, n: 0, miss: 0 }); o.n++; if (x.amount == null) o.miss++; else o.sum += x.amount; }
+    if (!schedSel || schedSel < fIso || schedSel > eIso) schedSel = tIso >= fIso && tIso <= eIso ? tIso : (Object.keys(by).sort()[0] || fIso);
+    const pad = n => String(n).padStart(2, '0');
+    const isoD = dt => dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+    const short = v => v >= 10000 ? (Math.round(v / 1000) / 10).toString() + '万' : nf.format(v);
+    const st = new Date(d.from.y, d.from.m - 1, d.from.d); st.setDate(st.getDate() - st.getDay());
+    const en = new Date(d.to.y, d.to.m - 1, d.to.d); en.setDate(en.getDate() + (6 - en.getDay()));
+    let cells = '', lastM = -1;
+    for (const dt = new Date(st); dt <= en; dt.setDate(dt.getDate() + 1)) {
+      const iso = isoD(dt), inR = iso >= fIso && iso <= eIso, o = by[iso];
+      const lab = dt.getMonth() !== lastM && inR ? (dt.getMonth() + 1) + '/' + dt.getDate() : String(dt.getDate()); if (inR) lastM = dt.getMonth();
+      const cls = 'cal-d' + (inR ? '' : ' out') + (iso === tIso ? ' today' : '') + (iso < tIso ? ' past' : '') + (o ? ' has' : '') + (iso === schedSel ? ' sel' : '') + (dt.getDay() === 0 ? ' sun' : dt.getDay() === 6 ? ' sat' : '');
+      cells += inR ? '<button class="' + cls + '" data-calday="' + iso + '" aria-label="' + (dt.getMonth() + 1) + '月' + dt.getDate() + '日' + (o ? ' 引き落とし' + o.n + '件 ' + nf.format(o.sum) + '円' : '') + '"><span class="cal-n">' + lab + '</span>' + (o ? '<span class="cal-a num">' + (o.sum ? short(o.sum) : '?') + '</span>' : '') + '</button>'
+        : '<span class="' + cls + '"></span>';
+    }
+    const dayItems = list.filter(x => x.date === schedSel);
+    const so = isoToObj(schedSel);
+    return '<div class="cal"><div class="cal-w">' + ['日', '月', '火', '水', '木', '金', '土'].map((w, i) => '<span class="' + (i === 0 ? 'sun' : i === 6 ? 'sat' : '') + '">' + w + '</span>').join('') + '</div><div class="cal-g">' + cells + '</div></div>' +
+      '<div class="cal-day"><div class="sc-gh"><span>' + mdw(so) + 'の引き落とし</span><span class="num">' + (dayItems.length ? dayItems.length + '件・¥' + nf.format(dayItems.reduce((a, x) => a + (x.amount || 0), 0)) : 'なし') + '</span></div>' +
+      (dayItems.length ? dayItems.map(rowOf).join('') : '<p class="sub" style="margin:0;padding:6px 2px">この日の引き落としはありません。</p>') + '</div>';
+  }
   function bindSched() {
+    main.querySelectorAll('[data-schedview]').forEach(b => b.addEventListener('click', () => { meta.schedView = b.dataset.schedview; saveMeta(); const sb = $('#schedBox'); if (sb) { sb.innerHTML = schedHTML(); bindSched(); } }));
+    main.querySelectorAll('[data-calday]').forEach(b => b.addEventListener('click', () => { schedSel = b.dataset.calday; const sb = $('#schedBox'); if (sb) { sb.innerHTML = schedHTML(); bindSched(); } }));
     main.querySelectorAll('[data-sched]').forEach(b => b.addEventListener('click', () => { schedOff += Number(b.dataset.sched); const sb = $('#schedBox'); if (sb) { sb.innerHTML = schedHTML(); bindSched(); } }));
     main.querySelectorAll('[data-paid]').forEach(b => b.addEventListener('click', () => openPaid(b.dataset.paid)));
     main.querySelectorAll('[data-samt]').forEach(b => b.addEventListener('click', () => openSchedAmount(b.dataset.samt, b.dataset.sdate)));
@@ -1516,7 +1567,7 @@
     else if (st === 'in') body = inHTML();
     else if (st === 'acc') body = accHTML();
     else if (st === 'books') body = booksHTML();
-    else if (st === 'view') body = viewHTML() + '<div class="card form"><div class="shead">ご意見・ご要望<span class="sub">感想やほしい機能、不具合を運営に送れます</span></div><button data-act="feedback">ご意見・ご要望を送る</button></div>' + otherAppsHTML();
+    else if (st === 'view') body = viewHTML() + lockCardHTML() + '<div class="card form"><div class="shead">ご意見・ご要望<span class="sub">感想やほしい機能、不具合を運営に送れます</span></div><button data-act="feedback">ご意見・ご要望を送る</button></div>' + otherAppsHTML();
     else if (st === 'notify') body = notifyHTML();
     else body = backupHTML();
     const cs = C.closeSettings(state);
@@ -1961,6 +2012,13 @@
       meta.color = b.dataset.color; saveMeta(); applyTheme(); renderKeep(); syncIcon();
       toast('アプリの色を「' + COLORS.find(c => c[0] === meta.color)[1] + '」にしました');
     }));
+    const lk = $('#lockOn'); if (lk) lk.addEventListener('change', async () => {
+      if (lk.checked) {
+        const r = await N.authenticate('ロックを使うために、本人確認をします');
+        if (!r || !r.ok) { lk.checked = false; toast(r && r.available === false ? 'このiPhoneではパスコードが設定されていないため使えません' : 'ロックはオンにしませんでした'); return; }
+        meta.lock = true; saveMeta(); toast('開くときにロックするようにしました');
+      } else { meta.lock = false; saveMeta(); toast('ロックをやめました'); }
+    });
     main.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
       meta.theme = b.dataset.mode; saveMeta(); applyTheme(); renderKeep();
       toast({ light: 'ライトモードにしました', dark: 'ダークモードにしました', auto: 'iPhoneの設定に合わせます' }[meta.theme]);
@@ -3614,12 +3672,52 @@
       .observe(document.body, { childList: true, subtree: true });
   } catch (e) { /* 古い端末では「×」なし */ }
 
+  /** 設定 → 表示：アプリ版だけ、Face ID／パスコードのロック */
+  let lockKind = 'faceid';
+  function lockCardHTML() {
+    if (!N.isNative) return '';
+    const nm = lockKind === 'touchid' ? 'Touch ID' : lockKind === 'passcode' ? 'パスコード' : 'Face ID';
+    return '<div class="card form"><div class="shead">ロック<span class="sub">アプリを開くときや、しばらくほかのアプリを使って戻ったときに、' + nm + 'で本人確認をします。確認はiPhoneの中だけで行い、どこにも送りません</span></div>' +
+      '<label class="switch-row"><span>' + nm + 'でロックする</span><input type="checkbox" id="lockOn"' + (meta.lock ? ' checked' : '') + '></label></div>';
+  }
+  /** ロック画面：アプリ版でロックがオンのとき、開いたときと1分以上離れて戻ったときに出す */
+  function setupLock() {
+    if (!N.isNative) return;
+    N.authAvailable().then(r => { if (r && r.kind) lockKind = r.kind; });
+    let el = null, busy = false, hiddenAt = 0, needAuth = false;
+    const show = () => {
+      if (el) return;
+      el = document.createElement('div'); el.id = 'lockScreen'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'ロック中');
+      el.innerHTML = '<img src="apple-touch-icon-v3.png" alt="引落ナビ" class="lk-logo"><p>ロックされています</p><button class="primary" id="lkBtn">ロックを解除</button>';
+      document.body.appendChild(el); document.documentElement.classList.add('modal-open');
+      el.querySelector('#lkBtn').addEventListener('click', ask);
+    };
+    const hide = () => { if (el) { el.remove(); el = null; } if ($('#modal').hidden) document.documentElement.classList.remove('modal-open'); };
+    const ask = async () => {
+      if (busy) return; busy = true;
+      const r = await N.authenticate('引落ナビを開きます');
+      busy = false;
+      if (r && r.ok) { needAuth = false; hide(); }
+      else if (r && r.available === false) { needAuth = false; meta.lock = false; saveMeta(); hide(); toast('パスコードが設定されていないため、ロックをやめました'); }
+    };
+    if (meta.lock) { needAuth = true; show(); setTimeout(ask, 300); }
+    document.addEventListener('visibilitychange', () => {
+      if (!meta.lock) return;
+      if (document.hidden) { hiddenAt = Date.now(); show(); } // アプリの切り替え画面にも家計が映らないように
+      else if (el) {
+        if (busy) return; // 本人確認の途中（パスコード入力など）は何もしない
+        if (!needAuth && Date.now() - hiddenAt > 60000) needAuth = true;
+        if (needAuth) setTimeout(ask, 300); else hide();
+      }
+    });
+  }
   function boot() {
   load();
   applyTheme();
   setTimeout(() => scanAmounts(), 0);
   renderAll();
   showSaved();
+  setupLock();
   // 日付が変わったら確認日と集計を更新（入力中は邪魔しない）
   const tick = () => { if (keyOf(today()) !== todayKey && !(document.activeElement && document.activeElement.matches('input,select'))) renderKeep(); };
   setInterval(tick, 30000);

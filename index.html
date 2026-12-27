@@ -1293,6 +1293,31 @@ input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-da
 .todaydue .td-b { display: flex; align-items: center; gap: 6px; }
 .todaydue .td-ok { color: var(--ok, #1f8f55); font-weight: 800; font-size: 14px; }
 .todaydue .td-row.paid .td-n, .todaydue .td-row.paid .td-a { opacity: .6; }
+.pn-row2 { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.pn-row2 .pn-dep { align-self: flex-end; min-height: 34px; padding: 4px 14px; font-size: 14px; }
+#lockScreen { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; }
+#lockScreen .lk-logo { width: 96px; height: 96px; border-radius: 22px; }
+#lockScreen p { margin: 0; color: var(--muted); }
+#lockScreen button { min-width: 200px; }
+.form label.switch-row, .switch-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--ink); }
+.switch-row input[type=checkbox] { width: 24px; height: 24px; }
+.sc-view { margin: 4px 0 8px; }
+.cal { border: 1px solid var(--line); border-radius: 12px; padding: 6px; background: var(--surface); }
+.cal-w, .cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-w span { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0; }
+.cal-w .sun, .cal-d.sun .cal-n { color: #D0453F; }
+.cal-w .sat, .cal-d.sat .cal-n { color: #2F6FD6; }
+.cal-d { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-height: 48px; padding: 4px 1px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--ink); font: inherit; }
+button.cal-d { cursor: pointer; }
+.cal-d.out { visibility: hidden; }
+.cal-d .cal-n { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.cal-d .cal-a { font-size: 11px; font-weight: 800; line-height: 1.2; color: var(--accent); white-space: nowrap; }
+.cal-d.has { background: var(--accent-soft); }
+.cal-d.past { opacity: .55; }
+.cal-d.today { border-color: var(--accent); }
+.cal-d.sel { background: var(--accent); opacity: 1; }
+.cal-d.sel .cal-n, .cal-d.sel .cal-a { color: #fff; }
+.cal-day { margin-top: 10px; }
 .fd-lh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .fd-lh b { color: var(--navy); font-size: 15px; }
 .fd-lh .sub { font-size: 12px; }

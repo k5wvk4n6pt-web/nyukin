@@ -95,6 +95,7 @@ setp () { $PB -c "Set :$1 $3" "$PL" 2>/dev/null || $PB -c "Add :$1 $2 $3" "$PL";
 setp CFBundleDisplayName string "引落ナビ"
 setp CFBundleDevelopmentRegion string "ja"
 setp ITSAppUsesNonExemptEncryption bool false
+setp NSFaceIDUsageDescription string "引落ナビを開くときの本人確認（Face ID）に使います"
 $PB -c "Delete :UISupportedInterfaceOrientations" "$PL" 2>/dev/null || true
 $PB -c "Add :UISupportedInterfaceOrientations array" "$PL"
 $PB -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PL"

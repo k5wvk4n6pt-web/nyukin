@@ -3,6 +3,7 @@ import UIKit
 import Capacitor
 import StoreKit
 import WidgetKit
+import LocalAuthentication
 
 /// 引落ナビのアプリ版だけの機能
 /// - 端末の設定領域（UserDefaults）への二重保存
@@ -27,7 +28,9 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "iconGet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "iconSet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "askReview", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "widgetSet", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "widgetSet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authAvailable", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise)
     ]
     private let iconNames: [String: String] = ["pink": "AppIconPink", "green": "AppIconGreen", "purple": "AppIconPurple", "orange": "AppIconOrange"]
     /// App Store Connect で作る「非消耗型」のアプリ内課金の製品ID
@@ -47,6 +50,36 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
                     if case .verified(let transaction) = result { await transaction.finish() }
                 }
             }
+        }
+    }
+
+    // MARK: Face ID / パスコードのロック（端末の中だけで確かめる。結果だけを返す）
+
+    @objc func authAvailable(_ call: CAPPluginCall) {
+        let ctx = LAContext()
+        var err: NSError?
+        let ok = ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err)
+        var kind = "passcode"
+        if ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
+            switch ctx.biometryType {
+            case .faceID: kind = "faceid"
+            case .touchID: kind = "touchid"
+            default: kind = "passcode"
+            }
+        }
+        call.resolve(["available": ok, "kind": kind])
+    }
+
+    @objc func authenticate(_ call: CAPPluginCall) {
+        let ctx = LAContext()
+        ctx.localizedCancelTitle = "やめる"
+        var err: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else {
+            call.resolve(["ok": false, "available": false]); return
+        }
+        let reason = call.getString("reason") ?? "引落ナビを開きます"
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in
+            DispatchQueue.main.async { call.resolve(["ok": ok, "available": true]) }
         }
     }
 
