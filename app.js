@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.28';
+  const APP_VERSION = '2026.12.28b';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -415,7 +415,7 @@
       '<h3>口座間の移動</h3><p>不足している口座の「ほかの口座から移す」は、その口座へ入れる移動です。それ以外の口座の「ほかの口座へ移す」は、その口座から出す移動です。ほかの帳簿の口座（自分 → 母など）や、非表示の口座とも移動できます。「ほかの口座から移す」や口座タブの「残高移動」で、実際に移したお金を記録すると、両方の残高が書きかわります。不足している口座から開くと、不足額が最初から入ります。手数料は「移動元から別に引く」か「移す金額から引く」を選べ、口座の組み合わせごとに前回の手数料を覚えます。間違えたときは、両方の口座の残高を入れ直してください。</p>' +
       '<h3>収支</h3><p>下のタブの「収支」で、開始日ごとの収入・支出・差し引きがグラフで見られます。引落日が来た分はそのときの金額で自動で残ります。月ごとの合計・先月との差・口座ごとの合計が見られ、実際の金額と違うときは押して直せます。CSVで書き出すとExcelで開けます。</p>' +
       '<h3>プレミアム（iPhoneアプリ版・買い切り）</h3><p>「設定 → 表示」でアプリの色を選べます（ブルー・ピンク・グリーン・パープル・オレンジ）。アプリの色に合わせて、画面上のロゴとホーム画面のアイコンも同じ色になります（アイコンを変えたくないときは、スイッチでオフにできます）。</p>' +
-        '<h3>引落前のお知らせ（プレミアム）</h3><p>iPhoneアプリ版のプレミアムでは、「設定 → 通知」で、引落日の当日・前日・2日前などに通知でお知らせできます（時刻も選べます）。通知の予約はiPhoneの中だけで行い、外部には送りません。ロック画面に金額を出したくないときは「金額も表示する」をオフにしてください。Webアプリ版では通知は届きません。</p>' +
+        '<h3>引落前のお知らせ</h3><p>iPhoneアプリ版では、「設定 → 通知」で、引落日の前日8:00に通知でお知らせできます（無料）。プレミアムでは、当日・2日前などのタイミングや時刻を選べて、金額も表示できます。通知の予約はiPhoneの中だけで行い、外部には送りません。ロック画面に金額を出したくないときは「金額も表示する」をオフにしてください。Webアプリ版では通知は届きません。</p>' +
         '<h3>電卓</h3><p>変動費・1回のみの引落の金額欄の右にある電卓のボタンで、明細の合計などをその場で計算できます。入っている金額から計算が始まり、「この金額にする」でそのまま金額欄に入ります（小数は四捨五入します）。</p>' +
         '<h3>何月分の引落か</h3><p>変動費は金額が毎月変わるので、各行で「○月分」を選んで入力します。金額はその月の引落にだけ使い、ほかの月は「未入力」として扱います。選んだ月の引落が済むと、自動で次の月に進んで金額が空になり、次の請求額を入れられる状態になります（済んだ分は「収支」に残ります。0円の項目はそのまま引き継ぎます）。</p>' +
       '<h3>1回のみの引落</h3><p>年払いの保険や税金など、決まった日に1回だけ引き落とされるものは、「変動費」ページの下にある「1回のみの引落」の「＋追加」から、日付を指定して追加します。変動費ページの下に並び、日付が過ぎると「済み」にまとまります。</p>' +
@@ -464,7 +464,7 @@
       H('書き出し', 'CSVで書き出すと、Excelで開けます（プレミアム）。')];
     if (pg === 'settings') {
       const t = key;
-      if (t === 'notify') return ['通知', H('引落前のお知らせ', 'iPhoneアプリ版のプレミアムでは、引落日の当日・前日・2日前などに通知でお知らせできます（時刻も選べます）。ロック画面に金額を出したくないときは「金額も表示する」をオフにしてください。通知の予約はiPhoneの中だけで行い、外部には送りません。')];
+      if (t === 'notify') return ['通知', H('引落前のお知らせ', 'iPhoneアプリ版では、引落日の前日8:00に通知でお知らせできます（無料）。プレミアムでは、当日・2日前などのタイミングや時刻を選べて、金額も表示できます。ロック画面に金額を出したくないときは「金額も表示する」をオフにしてください。通知の予約はiPhoneの中だけで行い、外部には送りません。')];
       if (t === 'view') return ['表示', H('明るさ', 'ライト・ダーク・自動（iPhoneの設定に合わせる）を選べます。') +
         H('アプリの色（プレミアム）', 'ブルー・ピンク・グリーン・パープル・オレンジから選べます。ロゴとホーム画面のアイコンも同じ色になります。') +
         H('ご意見・ご要望', '感想やほしい機能、不具合を運営に送れます。')];
@@ -1812,6 +1812,8 @@
     const n = meta.notify || {};
     return { on: !!n.on, days: Array.isArray(n.days) && n.days.length ? n.days : [1], hour: Number.isInteger(n.hour) ? n.hour : 8, amount: !!n.amount };
   }
+  /** 実際に使う設定。無料では「前日の8時・金額なし・今の帳簿だけ」。日・時刻・金額の設定はプレミアム */
+  function notifyEff(c) { return pro.owned ? c : { on: c.on, days: [1], hour: 8, amount: false, free: true }; }
   /** プレミアム（買い切り）。購入の状態はiPhoneのApp Store（StoreKit）にだけ問い合わせる */
   const pro = { owned: false, checked: false, available: false, price: '', busy: false };
   function proHTML(what) {
@@ -1819,7 +1821,7 @@
     if (!(N.isNative && N.proStatus)) return '<p class="note"><span class="probadge">プレミアム</span> ' + esc(what) + 'は、<b>iPhoneアプリ版（App Store）のプレミアム</b>で使えます。' + (what === '引落前のお知らせ' ? '' : '<button class="linkbtn" data-act="owner-code">コードをお持ちの方</button>') + '</p>';
     if (pro.owned) return '<p class="proline ok">✓ プレミアムをご利用中です。ありがとうございます。</p>';
     return '<div class="procard"><div class="protitle"><span class="probadge">プレミアム</span>' + esc(what) + 'はプレミアムの機能です</div>' +
-      '<p class="sub">一度購入すれば、ずっと使えます（買い切り・月額料金なし）。プレミアムでは「引落前のお知らせ」「アプリの色・アイコン」「帳簿の追加（家族の分など）」「過去の収支」「CSVの書き出し」「まとめて反映」が使えます。同じApple IDなら機種変更しても使えます。</p>' +
+      '<p class="sub">一度購入すれば、ずっと使えます（買い切り・月額料金なし）。プレミアムでは「お知らせの細かい設定（当日・2日前・時刻・金額）」「アプリの色・アイコン」「帳簿の追加（家族の分など）」「過去の収支」「CSVの書き出し」「まとめて反映」が使えます。同じApple IDなら機種変更しても使えます。</p>' +
       '<div class="btnrow"><button class="primary" data-act="pro-buy"' + (pro.busy || (pro.checked && !pro.available) ? ' disabled' : '') + '>' + (pro.busy ? '処理中…' : pro.price ? pro.price + 'で購入する' : pro.checked ? '現在購入できません' : '確認中…') + '</button>' +
       '<button data-act="pro-restore"' + (pro.busy ? ' disabled' : '') + '>購入を復元</button></div></div>';
   }
@@ -1831,7 +1833,7 @@
     const m = $('#modal');
     const draw = () => {
       m.innerHTML = '<div class="sheet form prosheet" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt"><span class="probadge">プレミアム</span> ' + esc(what) + '</h2>' +
-        proHTML(what) + (N.isNative && N.proStatus ? '' : '<p class="sub" style="margin:0">プレミアムでできること：引落前のお知らせ、アプリの色・アイコン、帳簿の追加（家族の分など）、過去の収支、CSVの書き出し、まとめて反映</p>') +
+        proHTML(what) + (N.isNative && N.proStatus ? '' : '<p class="sub" style="margin:0">プレミアムでできること：お知らせの細かい設定（当日・2日前・時刻・金額）、アプリの色・アイコン、帳簿の追加（家族の分など）、過去の収支、CSVの書き出し、まとめて反映</p>') +
         '<div class="btnrow"><button id="mCancel">閉じる</button></div></div>';
       m.hidden = false;
       $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
@@ -1901,19 +1903,21 @@
     applyNotify();
   }
   function notifyHTML() {
-    const c = notifyCfg(); const can = !!(N.isNative && N.notifySchedule) && pro.owned;
+    const raw = notifyCfg(); const can = !!(N.isNative && N.notifySchedule);
+    const free = can && !pro.owned; const c = can ? notifyEff(raw) : raw; const lk = free ? ' disabled' : '';
     const hours = []; for (let h = 5; h <= 22; h++) hours.push(h);
-    return '<div class="card form notifycard"><div class="shead">引落前のお知らせ<span class="sub">全部の帳簿の引き落としが対象です</span></div>' +
-      proHTML('引落前のお知らせ') + (N.isNative ? '' : '<p class="sub" style="margin:0">Webアプリ版では、外部のサーバーを使わずに通知を出すことができないため、通知は届きません。</p>') +
+    return '<div class="card form notifycard"><div class="shead">引落前のお知らせ<span class="sub">' + (free ? '無料で使えます' : '全部の帳簿の引き落としが対象です') + '</span></div>' +
+      (can ? '' : proHTML('引落前のお知らせ')) + (N.isNative ? '' : '<p class="sub" style="margin:0">Webアプリ版では、外部のサーバーを使わずに通知を出すことができないため、通知は届きません。</p>') +
+      (free ? '<p class="sub" style="margin:0">無料では、引落日の<b>前日の8:00</b>に、口座と項目の名前をお知らせします（金額は出しません）。当日・2日前などのタイミング、時刻、金額の表示、家族の帳簿の分は、プレミアムで選べます。</p>' : '') +
       '<label class="switchrow"><span><b>お知らせする</b><small>引落日が近づくと、iPhoneの通知でお知らせします</small></span><input type="checkbox" id="nfOn" role="switch"' + (c.on && can ? ' checked' : '') + (can ? '' : ' disabled') + '></label>' +
       '<div class="nfopts"' + (c.on && can ? '' : ' aria-disabled="true"') + '>' +
-      '<div class="flabel">いつお知らせするか（複数選べます）</div><div class="chips" role="group" aria-label="お知らせする日">' +
+      '<div class="flabel">いつお知らせするか（複数選べます）' + (free ? proMark() : '') + '</div><div class="chips" role="group" aria-label="お知らせする日">' +
       NDAYS.map(d => '<button class="chip' + (c.days.includes(d[0]) ? ' on' : '') + '" data-nday="' + d[0] + '" aria-pressed="' + c.days.includes(d[0]) + '">' + d[1] + '</button>').join('') + '</div>' +
-      '<label class="flabel" for="nfHour">時刻</label><select id="nfHour">' + hours.map(h => '<option value="' + h + '"' + (h === c.hour ? ' selected' : '') + '>' + h + ':00</option>').join('') + '</select>' +
-      '<label class="switchrow"><span><b>金額も表示する</b><small>オフにすると、ロック画面に金額を出しません</small></span><input type="checkbox" id="nfAmt" role="switch"' + (c.amount ? ' checked' : '') + '></label>' +
+      '<label class="flabel" for="nfHour"><span>時刻' + (free ? proMark() : '') + '</span></label><select id="nfHour"' + lk + '>' + hours.map(h => '<option value="' + h + '"' + (h === c.hour ? ' selected' : '') + '>' + h + ':00</option>').join('') + '</select>' +
+      '<label class="switchrow"><span><b>金額も表示する' + (free ? proMark() : '') + '</b><small>オフにすると、ロック画面に金額を出しません</small></span><input type="checkbox" id="nfAmt" role="switch"' + (c.amount ? ' checked' : '') + lk + '></label>' +
       '<div class="nfprev"><div class="flabel">お知らせの例</div><div class="nfbubble"><b>明日は引き落とし日です</b><span>' + esc(notifySample(c)) + '</span></div></div>' +
       (can ? '<p class="sub" id="nfStatus">' + esc(notifyStatus) + '</p>' : '') +
-      '</div></div>';
+      '</div>' + (free ? proHTML('お知らせの細かい設定') : '') + '</div>';
   }
   function notifySample(c) {
     const list = notifyList(Object.assign({}, c, { days: [1] }), 1);
@@ -1924,9 +1928,10 @@
   /** 予約する通知の一覧を作る（最大 limit 件・今から40日先まで） */
   function notifyList(c, limit) {
     const T = today(), to = C.addDays(T, 40);
-    const now = new Date(), multi = books.list.length > 1;
+    const now = new Date(), multi = books.list.length > 1 && !c.free;
     const groups = new Map();
     for (const bk of books.list) {
+      if (c.free && bk.id !== books.current) continue;
       const data = bk.id === books.current ? state : readBook(bk.id); if (!data) continue;
       const hiddenAcc = new Set(data.hiddenAccounts || []); const accs = data.accounts || [];
       for (const kind of ['variable', 'fixed', 'once']) for (const it of data[kind] || []) {
@@ -1957,12 +1962,12 @@
     const c = notifyCfg();
     try {
       if (!pro.checked) return; // 購入の確認が済むまで何もしない
-      if (!c.on || !pro.owned) { await N.notifySchedule([]); notifyStatus = ''; return; }
+      if (!c.on) { await N.notifySchedule([]); notifyStatus = ''; return; }
       const perm = await N.notifyPermission(!!ask);
       if (perm !== 'granted') {
         notifyStatus = '通知が許可されていません。iPhoneの「設定」→「通知」→「引落ナビ」で許可してください。';
       } else {
-        const list = notifyList(c, 60);
+        const list = notifyList(notifyEff(c), 60);
         await N.notifySchedule(list);
         notifyStatus = list.length ? '次のお知らせ：' + new Date(list[0].at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '（予約 ' + list.length + '件）' : '40日先までにお知らせする引き落としはありません';
       }
@@ -1991,6 +1996,7 @@
     const set = (patch, ask) => { meta.notify = Object.assign(notifyCfg(), patch); saveMeta(); renderKeep(); applyNotify(ask); };
     on.addEventListener('change', () => { set({ on: on.checked }, on.checked); toast(on.checked ? '引落前にお知らせします' : 'お知らせを止めました'); });
     main.querySelectorAll('[data-nday]').forEach(b => b.addEventListener('click', () => {
+      if (!pro.owned) { openProSheet('お知らせの細かい設定'); return; }
       const d = Number(b.dataset.nday); let days = notifyCfg().days.slice();
       days = days.includes(d) ? days.filter(x => x !== d) : days.concat(d).sort((a, c) => a - c);
       if (!days.length) { toast('少なくとも1つ選んでください'); return; }
