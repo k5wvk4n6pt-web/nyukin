@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.28e';
+  const APP_VERSION = '2026.12.28f';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -3716,7 +3716,7 @@
     const show = () => {
       if (el) return;
       el = document.createElement('div'); el.id = 'lockScreen'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'ロック中');
-      el.innerHTML = '<img src="apple-touch-icon-v3.png" alt="引落ナビ" class="lk-logo"><p>ロックされています</p><button class="primary" id="lkBtn">ロックを解除</button>';
+      el.innerHTML = '<img src="icon-' + (['pink', 'green', 'purple', 'orange'].includes(meta.color) ? meta.color : 'blue') + '-180.png" alt="引落ナビ" class="lk-logo"><p>ロックされています</p><button class="primary" id="lkBtn">ロックを解除</button>';
       document.body.appendChild(el); document.documentElement.classList.add('modal-open');
       el.querySelector('#lkBtn').addEventListener('click', ask);
     };
