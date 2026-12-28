@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.28d';
+  const APP_VERSION = '2026.12.28e';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -3705,10 +3705,10 @@
   function lockCardHTML() {
     if (!N.isNative) return '';
     const nm = lockKind === 'touchid' ? 'Touch ID' : lockKind === 'passcode' ? 'パスコード' : 'Face ID';
-    return '<div class="card form"><div class="shead">ロック<span class="sub">アプリを開くときや、しばらくほかのアプリを使って戻ったときに、' + nm + 'で本人確認をします。確認はiPhoneの中だけで行い、どこにも送りません</span></div>' +
+    return '<div class="card form"><div class="shead">ロック<span class="sub">アプリを開くときと、ホーム画面やほかのアプリから戻ったときに、' + nm + 'で本人確認をします。確認はiPhoneの中だけで行い、どこにも送りません</span></div>' +
       '<label class="switch-row"><span>' + nm + 'でロックする</span><input type="checkbox" id="lockOn"' + (meta.lock ? ' checked' : '') + '></label></div>';
   }
-  /** ロック画面：アプリ版でロックがオンのとき、開いたときと1分以上離れて戻ったときに出す */
+  /** ロック画面：アプリ版でロックがオンのとき、開いたときと、裏から戻ったときに毎回出す */
   function setupLock() {
     if (!N.isNative) return;
     N.authAvailable().then(r => { if (r && r.kind) lockKind = r.kind; });
@@ -3729,15 +3729,16 @@
       else if (r && r.available === false) { needAuth = false; meta.lock = false; saveMeta(); hide(); toast('パスコードが設定されていないため、ロックをやめました'); }
     };
     if (meta.lock) { needAuth = true; show(); setTimeout(ask, 300); }
-    document.addEventListener('visibilitychange', () => {
-      if (!meta.lock) return;
-      if (document.hidden) { hiddenAt = Date.now(); show(); } // アプリの切り替え画面にも家計が映らないように
-      else if (el) {
-        if (busy) return; // 本人確認の途中（パスコード入力など）は何もしない
-        if (!needAuth && Date.now() - hiddenAt > 60000) needAuth = true;
-        if (needAuth) setTimeout(ask, 300); else hide();
-      }
-    });
+    // 裏に回ったら隠し、戻ったら毎回本人確認する
+    const away = () => { if (!meta.lock) return; hiddenAt = Date.now(); needAuth = true; show(); };
+    const back = () => {
+      if (!meta.lock || !el) return;
+      if (busy) return; // 本人確認の途中（パスコード入力など）は何もしない
+      if (needAuth) setTimeout(ask, 300); else hide();
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else back(); });
+    window.addEventListener('pagehide', away);
+    N.onAppState && N.onAppState(active => { if (active) back(); else if (!busy) away(); });
   }
   function boot() {
   load();

@@ -43,6 +43,10 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         kv.synchronize()
+        // アプリが裏に回った・戻ったことを画面側に知らせる（ロック用）
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(appDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(appWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
         if #available(iOS 15.0, *) {
             // 別の端末での購入・返金などの知らせを受け取って完了させる
             updatesTask = Task.detached {
@@ -54,6 +58,35 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // MARK: Face ID / パスコードのロック（端末の中だけで確かめる。結果だけを返す）
+
+    private var coverView: UIView?
+    /// ロックがオンか（画面側の設定 kakeibo.meta.v1 の "lock"）
+    private func lockOn() -> Bool {
+        guard let text = defaults.string(forKey: prefix + "kakeibo.meta.v1"), let data = text.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return (obj["lock"] as? Bool) == true
+    }
+    @objc private func appDidEnterBackground() {
+        notifyListeners("appState", data: ["active": false])
+        guard lockOn() else { return }
+        // アプリの切り替え画面に家計が映らないよう、すぐに覆う（画面側の表示が間に合わなくても隠れる）
+        DispatchQueue.main.async {
+            guard self.coverView == nil, let root = self.bridge?.viewController?.view else { return }
+            let v = UIView(frame: root.bounds)
+            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            v.backgroundColor = UIColor.systemBackground
+            root.addSubview(v)
+            self.coverView = v
+        }
+    }
+    @objc private func appWillEnterForeground() {
+        notifyListeners("appState", data: ["active": true])
+        // 画面側のロック画面が出るまで少し待ってから外す
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            self.coverView?.removeFromSuperview()
+            self.coverView = nil
+        }
+    }
 
     @objc func authAvailable(_ call: CAPPluginCall) {
         let ctx = LAContext()

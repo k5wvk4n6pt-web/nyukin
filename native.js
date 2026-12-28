@@ -75,6 +75,8 @@
     /** App Storeの評価画面（Apple純正）をお願いする。出すかどうかはiOSが決める */
     async authAvailable() { if (!plugin) return { available: false }; try { return await plugin.authAvailable(); } catch (e) { return { available: false }; } },
     async authenticate(reason) { if (!plugin) return { ok: false, available: false }; try { return await plugin.authenticate({ reason }); } catch (e) { return { ok: false, available: false }; } },
+    /** アプリが裏に回った（false）・戻った（true）ときに呼ばれる。古いアプリでは何もしない */
+    onAppState(cb) { if (!plugin || typeof plugin.addListener !== 'function') return; try { const r = plugin.addListener('appState', d => cb(!!(d && d.active))); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 古い版 */ } },
     async widgetSet(obj) { if (!plugin || !plugin.widgetSet) return false; try { await plugin.widgetSet({ json: JSON.stringify(obj) }); return true; } catch (e) { return false; } },
     async askReview() { if (!plugin) return false; try { await plugin.askReview(); return true; } catch (e) { return false; } },
     /** ファイルを共有シートで保存。true=保存した / false=やめた */
