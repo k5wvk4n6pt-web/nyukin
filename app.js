@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2027.01.02c';
+  const APP_VERSION = '2027.01.02d';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -213,7 +213,7 @@
           Array.isArray(i.months) && i.months.length ? { months: i.months.map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b) } : {}))
         : [],
       transfers: Array.isArray(d.transfers) ? d.transfers.filter(t => t && t.from && t.to && Number(t.amount) > 0).map(t => ({ id: t.id || uid('t'), at: t.at || null, fromBook: t.fromBook || null, from: String(t.from), toBook: t.toBook || null, to: String(t.to), amount: Number(t.amount), fee: Number(t.fee) || 0, feeFrom: t.feeFrom === 'amount' ? 'amount' : 'source', undone: !!t.undone })).slice(0, 30) : [],
-      history: Array.isArray(d.history) ? d.history.filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(String(h.date))).map(h => ({ id: h.id || uid('h'), date: String(h.date), name: String(h.name || ''), account: String(h.account || ''), amount: h.amount == null ? null : Number(h.amount), kind: String(h.kind || 'その他'), src: h.src || null, auto: !!h.auto, edited: !!h.edited, deductChecked: !!h.deductChecked, deducted: !!h.deducted, paid: !!h.paid, lackSkip: !!h.lackSkip })) : [],
+      history: Array.isArray(d.history) ? d.history.filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(String(h.date))).map(h => ({ id: h.id || uid('h'), date: String(h.date), name: String(h.name || ''), account: String(h.account || ''), amount: h.amount == null ? null : Number(h.amount), kind: String(h.kind || 'その他'), src: h.src || null, auto: !!h.auto, edited: !!h.edited, deductChecked: !!h.deductChecked, deducted: !!h.deducted, paid: !!h.paid, lackSkip: !!h.lackSkip, memo: h.memo ? String(h.memo).slice(0, 40) : '' })) : [],
       historySince: /^\d{4}-\d{2}-\d{2}$/.test(String(d.historySince || '')) ? d.historySince : null,
       deductSince: /^\d{4}-\d{2}-\d{2}$/.test(String(d.deductSince || '')) ? d.deductSince : null,
       savedAt: typeof d.savedAt === 'string' ? d.savedAt : null,
@@ -1083,8 +1083,8 @@
       // 今日からあとの日付は、自分で追加・直した記録だけ数える（自動の記録は下の予定と同じなので数えない）
       if (h.date < fIso || h.date > toIso || (h.date >= tIso && h.auto && !h.edited)) continue;
       recorded = true;
-      if (h.amount == null) { unentered++; items.push({ name: h.name, account: h.account, date: h.date, amount: null, past: true, hid: h.id }); continue; }
-      expense += h.amount; items.push({ name: h.name, account: h.account, date: h.date, amount: h.amount, past: true, hid: h.id });
+      if (h.amount == null) { unentered++; items.push({ name: h.name, account: h.account, date: h.date, amount: null, past: true, hid: h.id, memo: h.memo || '' }); continue; }
+      expense += h.amount; items.push({ name: h.name, account: h.account, date: h.date, amount: h.amount, past: true, hid: h.id, memo: h.memo || '' });
     }
     if (toIso >= tIso) {
       const from = fIso > tIso ? cy.from : T;
@@ -1167,7 +1167,7 @@
         : side === 'in' ? (x.past ? '' : ' data-fgo="income"')
         : x.src && x.kind === 'fixed' ? ' data-fgo="fixed"'
         : x.src && x.ed ? ' data-samt="' + esc(x.src) + '" data-sdate="' + esc(x.date) + '"' : '';
-      const sub = side === 'in' ? (x.past ? '入金済み' : '予定') : esc(x.account || '') + (x.past ? '・引落済み' : '');
+      const sub = side === 'in' ? (x.past ? '入金済み' : '予定') : (x.memo ? esc(x.memo) + '・' : '') + esc(x.account || '') + (x.past ? '・引落済み' : '');
       return '<' + (id ? 'button' : 'div') + ' class="fd-row' + (x.past ? ' past' : '') + '"' + id + '><span class="fd-d">' + md(isoToObj(x.date)) + '</span><span class="fd-n">' + esc(x.name) + '<small>' + sub + '</small></span><span class="num">' + (x.amount == null ? '<span class="flag">未入力</span>' : nf.format(x.amount) + '円') + '</span></' + (id ? 'button' : 'div') + '>'; }).join('');
     const sideTab = (k, label, v, miss) => '<button class="fd-tab' + (side === k ? ' on' : '') + '" data-fside="' + k + '" aria-pressed="' + (side === k) + '"><span class="k"><i class="sw ' + k + '"></i>' + label + '</span><span class="v num">' + nf.format(v) + '<small>円</small></span>' + (miss ? '<span class="flag">金額未入力 ' + miss + '件</span>' : '') + '</button>';
     const detail = '<div class="flowdet"><div class="fd-h"><b>' + md(d.from) + '〜' + md(d.to) + '</b><span class="sub">（' + md(d.from) + 'から）</span></div>' +
@@ -1205,7 +1205,7 @@
     const det = arr.map((x, i) => {
       const rows = items.filter(y => y.amount > 0 && x[2].includes(y.name)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
       return '<div class="pie-det" data-piedet="' + i + '" hidden><div class="pd-h"><i style="background:' + PIE_COL[Math.min(i, PIE_COL.length - 1)] + '"></i><b>' + esc(x[0]) + '</b><span class="num">' + rows.length + '件・' + nf.format(x[1]) + '円</span><button type="button" class="pd-x" data-pie="' + i + '" aria-label="閉じる">✕</button></div>' +
-        rows.map(y => '<div class="pd-r"><span class="num">' + md(isoToObj(y.date)) + '</span><span class="pd-n">' + esc(y.name) + (y.account ? '<small>' + esc(y.account) + (y.past ? '' : '・予定') + '</small>' : '') + '</span><span class="num">' + nf.format(y.amount) + '円</span></div>').join('') + '</div>';
+        rows.map(y => '<div class="pd-r"><span class="num">' + md(isoToObj(y.date)) + '</span><span class="pd-n">' + esc(y.name) + (y.account || y.memo ? '<small>' + (y.memo ? esc(y.memo) + (y.account ? '・' : '') : '') + esc(y.account || '') + (y.past ? '' : '・予定') + '</small>' : '') + '</span><span class="num">' + nf.format(y.amount) + '円</span></div>').join('') + '</div>';
     }).join('');
     return '<div class="piebox"><div class="pie-h"><b>支出の内訳</b><span class="sub">項目を押すと明細</span></div><div class="pie-b">' + svg + '<ul class="pie-l">' + leg + '</ul></div>' + det + '</div>';
   }
@@ -3159,14 +3159,16 @@
       '<label>引き落とされた金額<input class="amount wide" id="hr-amt" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + yenTxt(def.amount) + '" placeholder="未入力"></label>' +
       '<div class="two"><label>日付<input class="text" type="date" id="hr-date" value="' + esc(def.date) + '"></label>' +
       '<label>種類<select id="hr-kind">' + kinds.map(k => '<option' + (k === def.kind ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></label></div>' +
+      '<label>メモ（店名など・なくてもOK）<input class="text" id="hr-memo" autocomplete="off" value="' + esc(def.memo || '') + '" placeholder="例：スーパー○○"></label>' +
       '<label>口座<select id="hr-acc">' + (def.account ? '' : '<option value="" selected>選ぶ</option>') + accs.concat(def.account && !accs.includes(def.account) ? [def.account] : []).map(a => '<option' + (a === def.account ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>' +
       '<div class="btnrow">' + (h ? '<button class="danger" id="hr-del">削除</button>' : '') + '<button id="mCancel">やめる</button><button id="mOk" class="primary">保存</button></div></div>';
     m.hidden = false; bindRecSwitch();
     const close = () => { m.hidden = true; m.innerHTML = ''; };
     $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
-    const pick = $('#hr-pick'), wrap = $('#hr-name-wrap');
+    const pick = $('#hr-pick'), wrap = $('#hr-name-wrap'); let fromScan = false;
     pick.addEventListener('change', () => {
-      const v = pick.value;
+      const v = pick.value; pick.classList.remove('needpick');
+      const rn = $('#rc-note'); if (rn && v) rn.textContent = rn.textContent.replace('「項目名」を選んでください。', '');
       if (v === '__other') { wrap.hidden = false; $('#hr-name').focus(); $('#hr-kind').value = 'その他'; return; }
       wrap.hidden = true;
       const it = histItems().find(x => x.key === v); if (!it) return;
@@ -3175,13 +3177,13 @@
       // 日付：表示している月の、その項目の引落日（休日はずらした日）
       const dIn = $('#hr-date'); const ym = /^\d{4}-\d{2}/.test(dIn.value) ? dIn.value.slice(0, 7) : isoToday().slice(0, 7);
       const rd = !it.src.date && inRangeDate(it.src);
-      if (it.src.date) dIn.value = it.src.date;
+      if (fromScan) { /* レシートの日付のまま */ }
+      else if (it.src.date) dIn.value = it.src.date;
       else if (rd) dIn.value = rd;
       else if (it.src.day != null) { const [yy, mm] = ym.split('-').map(Number); const a = C.actual(it.src, yy, mm, false); dIn.value = isoOf(a); }
       $('#hr-kind').value = it.kind;
       const amt = $('#hr-amt'); if (!amt.value && it.amount != null) { amt.value = yenTxt(it.amount); amt.dispatchEvent(new Event('input')); }
     });
-    let fromScan = false;
     m.querySelectorAll('[data-rcpt]').forEach(b => b.addEventListener('click', async () => {
       if (!proActive()) { openProSheet('レシートの読み取り'); return; }
       const note = $('#rc-note'); note.hidden = false; note.textContent = '読み取っています…';
@@ -3191,26 +3193,31 @@
         note.textContent = msg == null ? '読み取れませんでした。もう一度お試しください' : msg; note.hidden = !note.textContent; return;
       }
       const p = C.parseReceipt(r.lines || [], isoToday());
-      pick.value = '__other'; wrap.hidden = false;
-      $('#hr-name').value = p.store || 'レシート';
+      fromScan = true;
+      if (p.store) $('#hr-memo').value = p.store;
+      // 項目：前に同じ店で選んだ項目があればそれ。なければ選んでもらう（先に選んでいればそのまま）
+      const mapped = p.store && meta.rcptMap && meta.rcptMap[p.store];
+      if (mapped && histItems().some(x => x.key === mapped) && (!pick.value || pick.value === '__other' && !$('#hr-name').value.trim())) { pick.value = mapped; pick.dispatchEvent(new Event('change')); }
+      const needPick = !pick.value;
+      pick.classList.toggle('needpick', needPick);
       if (p.amount != null) { const a = $('#hr-amt'); a.value = yenTxt(p.amount); a.dispatchEvent(new Event('input')); }
       if (p.date) $('#hr-date').value = p.date;
-      $('#hr-kind').value = '変動費';
+      if (!pick.value || pick.value === '__other') $('#hr-kind').value = '変動費';
       const acc = $('#hr-acc'); if (!acc.value && meta.rcptAcc && accs.includes(meta.rcptAcc)) acc.value = meta.rcptAcc;
-      fromScan = true;
-      note.textContent = p.amount != null ? '読み取りました：合計 ' + nf.format(p.amount) + '円' + (p.date ? '・' + md(isoToObj(p.date)) : '') + '。違っていたら直してから保存してください' : '金額が読み取れませんでした。金額を入力してください（店名' + (p.date ? 'と日付' : '') + 'は入れました）';
+      note.textContent = (p.amount != null ? '読み取りました：合計 ' + nf.format(p.amount) + '円' + (p.date ? '・' + md(isoToObj(p.date)) : '') + '。' : '金額が読み取れませんでした。金額を入力してください。') + (needPick ? '「項目名」を選んでください。' : '') + '違っていたら直してから保存してください';
+      if (needPick) setTimeout(() => { pick.scrollIntoView({ block: 'center', behavior: 'smooth' }); pick.focus(); }, 50);
     }));
     if (h) $('#hr-del').onclick = () => { state.history = state.history.filter(x => x.id !== h.id); save(); close(); renderKeep(); toast('記録を削除しました'); };
     $('#mOk').onclick = () => {
       const pv = pick.value; const pit = histItems().find(x => x.key === pv);
-      const name = (pv === '__other' ? $('#hr-name').value : pit ? pit.name : '').trim(), v = parseAmount($('#hr-amt').value), date = $('#hr-date').value, acc = $('#hr-acc').value, kind = $('#hr-kind').value;
+      const name = (pv === '__other' ? $('#hr-name').value : pit ? pit.name : '').trim(), v = parseAmount($('#hr-amt').value), date = $('#hr-date').value, acc = $('#hr-acc').value, kind = $('#hr-kind').value, memo = $('#hr-memo').value.trim().slice(0, 40);
       if (!name) { toast(pv === '__other' ? '項目名を入力してください' : '項目を選んでください'); return; }
       if (Number.isNaN(v)) { toast('金額は数字で入力してください'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('日付を選んでください'); return; }
       if (!acc) { toast('口座を選んでください'); return; }
-      if (h) Object.assign(h, { name, amount: v, date, account: acc, kind, edited: true });
-      else (state.history = state.history || []).push({ id: uid('h'), date, name, account: acc, amount: v, kind, src: null, auto: false, edited: false });
-      if (fromScan && !h) { meta.rcptAcc = acc; saveMeta(); }
+      if (h) Object.assign(h, { name, amount: v, date, account: acc, kind, memo, edited: true });
+      else (state.history = state.history || []).push({ id: uid('h'), date, name, account: acc, amount: v, kind, memo, src: null, auto: false, edited: false });
+      if (fromScan && !h) { meta.rcptAcc = acc; if (memo && pv) { meta.rcptMap = meta.rcptMap || {}; meta.rcptMap[memo] = pv; const ks = Object.keys(meta.rcptMap); if (ks.length > 200) delete meta.rcptMap[ks[0]]; } saveMeta(); }
       state.history.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
       histMonth = ymOf(date); flowGoTo(date); save(); close(); renderKeep(); toast(h ? '記録を直しました' : '記録を追加しました');
     };
