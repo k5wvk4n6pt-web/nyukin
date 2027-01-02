@@ -5,8 +5,6 @@ import StoreKit
 import WidgetKit
 import LocalAuthentication
 import Vision
-import VisionKit
-import PhotosUI
 
 /// 引落ナビのアプリ版だけの機能
 /// - 端末の設定領域（UserDefaults）への二重保存
@@ -132,15 +130,17 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
             if self.scanCall != nil { call.resolve(["ok": false, "reason": "busy"]); return }
             self.scanCall = call
             if source == "camera" {
-                guard VNDocumentCameraViewController.isSupported else { self.scanCall = nil; call.resolve(["ok": false, "reason": "camera"]); return }
-                let cam = VNDocumentCameraViewController()
+                guard UIImagePickerController.isSourceTypeAvailable(.camera) else { self.scanCall = nil; call.resolve(["ok": false, "reason": "camera"]); return }
+                let cam = UIImagePickerController()
+                cam.sourceType = .camera
+                cam.cameraCaptureMode = .photo
                 cam.delegate = self
                 vc.present(cam, animated: true)
             } else {
-                var conf = PHPickerConfiguration()
-                conf.filter = .images
-                conf.selectionLimit = 1
-                let picker = PHPickerViewController(configuration: conf)
+                // 写真を1枚選ぶ（UIKit の標準の画面。選んだ写真だけを受け取るので、写真への許可はいらない）
+                let picker = UIImagePickerController()
+                picker.sourceType = .photoLibrary
+                picker.mediaTypes = ["public.image"]
                 picker.delegate = self
                 vc.present(picker, animated: true)
             }
@@ -410,31 +410,14 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-extension NyukinNativePlugin: VNDocumentCameraViewControllerDelegate {
-    public func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-        let image: UIImage? = scan.pageCount > 0 ? scan.imageOfPage(at: 0) : nil
-        controller.dismiss(animated: true)
-        if let image = image { recognize(image) } else { finishScan(["ok": false, "reason": "cancel"]) }
-    }
-    public func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
-        controller.dismiss(animated: true)
-        finishScan(["ok": false, "reason": "cancel"])
-    }
-    public func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
-        controller.dismiss(animated: true)
-        finishScan(["ok": false, "reason": "camera"])
-    }
-}
-
-extension NyukinNativePlugin: PHPickerViewControllerDelegate {
-    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+extension NyukinNativePlugin: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        let image = info[.originalImage] as? UIImage
         picker.dismiss(animated: true)
-        guard let item = results.first?.itemProvider, item.canLoadObject(ofClass: UIImage.self) else {
-            finishScan(["ok": false, "reason": "cancel"]); return
-        }
-        item.loadObject(ofClass: UIImage.self) { [weak self] obj, _ in
-            guard let self = self else { return }
-            if let image = obj as? UIImage { self.recognize(image) } else { self.finishScan(["ok": false, "reason": "error"]) }
-        }
+        if let image = image { recognize(image) } else { finishScan(["ok": false, "reason": "error"]) }
+    }
+    public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+        finishScan(["ok": false, "reason": "cancel"])
     }
 }
