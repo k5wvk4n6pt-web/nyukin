@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2027.01.02b';
+  const APP_VERSION = '2027.01.02c';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -1188,20 +1188,26 @@
     const m = new Map(); let tot = 0;
     for (const x of items) { if (!x.amount || x.amount < 0) continue; m.set(x.name, (m.get(x.name) || 0) + x.amount); tot += x.amount; }
     if (!tot || m.size < 2) return '';
-    let arr = [...m].sort((a, b) => b[1] - a[1]);
-    if (arr.length > 7) { const rest = arr.slice(6).reduce((s, x) => s + x[1], 0); arr = arr.slice(0, 6).concat([['その他（' + (m.size - 6) + '項目）', rest]]); }
+    let arr = [...m].sort((a, b) => b[1] - a[1]).map(x => [x[0], x[1], [x[0]]]);
+    if (arr.length > 7) { const rest = arr.slice(6); arr = arr.slice(0, 6).concat([['その他（' + (m.size - 6) + '項目）', rest.reduce((s, x) => s + x[1], 0), rest.map(x => x[0])]]); }
     const R = 54, r = 34, c = 70; let ang = -Math.PI / 2, paths = '';
     const pt = (rad, a) => (c + rad * Math.cos(a)).toFixed(2) + ',' + (c + rad * Math.sin(a)).toFixed(2);
     arr.forEach((x, i) => {
       const f = x[1] / tot, a2 = ang + f * Math.PI * 2, col = PIE_COL[Math.min(i, PIE_COL.length - 1)];
-      if (f >= 0.9999) paths += '<circle cx="' + c + '" cy="' + c + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + col + '" stroke-width="' + (R - r) + '"/>';
-      else { const big = f > 0.5 ? 1 : 0; paths += '<path fill="' + col + '" d="M' + pt(R, ang) + 'A' + R + ',' + R + ' 0 ' + big + ' 1 ' + pt(R, a2) + 'L' + pt(r, a2) + 'A' + r + ',' + r + ' 0 ' + big + ' 0 ' + pt(r, ang) + 'Z"/>'; }
+      if (f >= 0.9999) paths += '<circle data-pie="' + i + '" cx="' + c + '" cy="' + c + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + col + '" stroke-width="' + (R - r) + '"/>';
+      else { const big = f > 0.5 ? 1 : 0; paths += '<path data-pie="' + i + '" fill="' + col + '" d="M' + pt(R, ang) + 'A' + R + ',' + R + ' 0 ' + big + ' 1 ' + pt(R, a2) + 'L' + pt(r, a2) + 'A' + r + ',' + r + ' 0 ' + big + ' 0 ' + pt(r, ang) + 'Z"/>'; }
       ang = a2;
     });
     const man = tot >= 10000 ? (Math.round(tot / 1000) / 10) + '万' : nf.format(tot);
     const svg = '<svg class="pie" viewBox="0 0 140 140" role="img" aria-label="支出の内訳">' + paths + '<text x="70" y="66" text-anchor="middle" class="pie-k">支出</text><text x="70" y="84" text-anchor="middle" class="pie-v">' + man + '円</text></svg>';
-    const leg = arr.map((x, i) => '<li><i style="background:' + PIE_COL[Math.min(i, PIE_COL.length - 1)] + '"></i><span class="pl-n">' + esc(x[0]) + '</span><span class="pl-p num">' + Math.round(x[1] / tot * 100) + '%</span><span class="pl-v num">' + nf.format(x[1]) + '円</span></li>').join('');
-    return '<div class="piebox"><div class="pie-h"><b>支出の内訳</b><span class="sub">項目ごと・金額の入っている分</span></div><div class="pie-b">' + svg + '<ul class="pie-l">' + leg + '</ul></div></div>';
+    const leg = arr.map((x, i) => '<li><button type="button" data-pie="' + i + '" aria-expanded="false"><i style="background:' + PIE_COL[Math.min(i, PIE_COL.length - 1)] + '"></i><span class="pl-n">' + esc(x[0]) + '</span><span class="pl-p num">' + Math.round(x[1] / tot * 100) + '%</span><span class="pl-v num">' + nf.format(x[1]) + '円</span></button></li>').join('');
+    // 押した項目の内訳（日付順）
+    const det = arr.map((x, i) => {
+      const rows = items.filter(y => y.amount > 0 && x[2].includes(y.name)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+      return '<div class="pie-det" data-piedet="' + i + '" hidden><div class="pd-h"><i style="background:' + PIE_COL[Math.min(i, PIE_COL.length - 1)] + '"></i><b>' + esc(x[0]) + '</b><span class="num">' + rows.length + '件・' + nf.format(x[1]) + '円</span><button type="button" class="pd-x" data-pie="' + i + '" aria-label="閉じる">✕</button></div>' +
+        rows.map(y => '<div class="pd-r"><span class="num">' + md(isoToObj(y.date)) + '</span><span class="pd-n">' + esc(y.name) + (y.account ? '<small>' + esc(y.account) + (y.past ? '' : '・予定') + '</small>' : '') + '</span><span class="num">' + nf.format(y.amount) + '円</span></div>').join('') + '</div>';
+    }).join('');
+    return '<div class="piebox"><div class="pie-h"><b>支出の内訳</b><span class="sub">項目を押すと明細</span></div><div class="pie-b">' + svg + '<ul class="pie-l">' + leg + '</ul></div>' + det + '</div>';
   }
   /* ---------- 締め期間ごとの引落予定 ---------- */
   let schedOff = 0, schedSel = null; // schedSel：カレンダーで選んだ日
@@ -1332,6 +1338,14 @@
     const fd = flowData(flowSel); const tI = isoToday();
     const baseMonth = () => { histMonth = ymOf(isoOf(fd.to) < tI ? isoOf(fd.to) : tI); flowRange = { from: fd.from, to: fd.to, off: flowSel }; };
     main.querySelectorAll('#flowBox [data-act="pro-info"]').forEach(b => b.addEventListener('click', () => openProSheet(b.dataset.what)));
+    main.querySelectorAll('#flowBox .piebox').forEach(box => box.addEventListener('click', e => {
+      const t = e.target.closest('[data-pie]'); if (!t) return;
+      const i = t.dataset.pie, cur = box.querySelector('.pie-det:not([hidden])'), open = !cur || cur.dataset.piedet !== i;
+      box.querySelectorAll('.pie-det').forEach(d => { d.hidden = !(open && d.dataset.piedet === i); });
+      box.classList.toggle('sel', open);
+      box.querySelectorAll('[data-pie]').forEach(el => { const on = open && el.dataset.pie === i; el.classList.toggle('on', on); if (el.hasAttribute('aria-expanded')) el.setAttribute('aria-expanded', on); });
+      if (open) { const d = box.querySelector('[data-piedet="' + i + '"]'); if (d && d.getBoundingClientRect().bottom > innerHeight - 80) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    }));
     main.querySelectorAll('[data-act="frec-add"]').forEach(b => b.addEventListener('click', () => { baseMonth(); flowSide === 'in' ? openIncEdit(null) : openHistEdit(null); }));
     main.querySelectorAll('[data-act="frec-back"]').forEach(b => b.addEventListener('click', () => { baseMonth(); flowSide === 'in' ? openIncBack() : openFixBack(); }));
     main.querySelectorAll('[data-act="past-batch"]').forEach(b => b.addEventListener('click', () => openPastBatch(flowSel < 0 ? flowSel : -1)));

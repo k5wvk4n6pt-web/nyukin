@@ -1322,12 +1322,27 @@ button.cal-d { cursor: pointer; }
 .pie-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .pie-b { display: flex; align-items: center; gap: 12px; }
 .pie { width: 128px; height: 128px; flex: 0 0 auto; }
+.pie text { pointer-events: none; }
 .pie-k { font-size: 11px; fill: var(--muted); }
 .pie-v { font-size: 13px; font-weight: 800; fill: var(--ink); }
 .pie-l { list-style: none; margin: 0; padding: 0; flex: 1 1 auto; min-width: 0; font-size: 13px; }
-.pie-l li { display: grid; grid-template-columns: 10px 1fr auto; column-gap: 6px; align-items: center; padding: 3px 0; }
+.pie-l li { margin: 0; }
+.pie-l button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 10px 1fr auto; column-gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; }
+.pie-l button.on { background: var(--accent-soft); }
+.pie path, .pie circle { cursor: pointer; transition: opacity .15s; }
+.piebox.sel .pie [data-pie]:not(.on) { opacity: .3; }
+.pie-det { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pd-h { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.pd-h i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.pd-h b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-x { all: unset; cursor: pointer; padding: 2px 8px; color: var(--muted); }
+.pd-r { display: grid; grid-template-columns: 44px 1fr auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.pd-r:last-child { border-bottom: 0; }
+.pd-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-n small { display: block; color: var(--muted); font-size: 11px; }
+
 .pie-l i { width: 10px; height: 10px; border-radius: 3px; }
-.pie-l .pl-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-l button .pl-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pie-l .pl-p { font-weight: 700; }
 .pie-l .pl-v { grid-column: 2 / 4; font-size: 11px; color: var(--muted); margin-top: -2px; }
 .rcpt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 4px; }
