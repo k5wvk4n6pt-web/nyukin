@@ -4,6 +4,9 @@ import Capacitor
 import StoreKit
 import WidgetKit
 import LocalAuthentication
+import Vision
+import VisionKit
+import PhotosUI
 
 /// 引落ナビのアプリ版だけの機能
 /// - 端末の設定領域（UserDefaults）への二重保存
@@ -30,7 +33,8 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "askReview", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetSet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "authAvailable", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scanReceipt", returnType: CAPPluginReturnPromise)
     ]
     private let iconNames: [String: String] = ["pink": "AppIconPink", "green": "AppIconGreen", "purple": "AppIconPurple", "orange": "AppIconOrange"]
     /// App Store Connect で作る「非消耗型」のアプリ内課金の製品ID
@@ -113,6 +117,74 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
         let reason = call.getString("reason") ?? "引落ナビを開きます"
         ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in
             DispatchQueue.main.async { call.resolve(["ok": ok, "available": true]) }
+        }
+    }
+
+    // MARK: レシートの読み取り（iPhoneの中の文字認識だけを使う。写真は保存も送信もしない）
+
+    private var scanCall: CAPPluginCall?
+
+    @objc func scanReceipt(_ call: CAPPluginCall) {
+        guard #available(iOS 16.0, *) else { call.resolve(["ok": false, "reason": "os"]); return }
+        let source = call.getString("source") ?? "camera"
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.resolve(["ok": false, "reason": "error"]); return }
+            if self.scanCall != nil { call.resolve(["ok": false, "reason": "busy"]); return }
+            self.scanCall = call
+            if source == "camera" {
+                guard VNDocumentCameraViewController.isSupported else { self.scanCall = nil; call.resolve(["ok": false, "reason": "camera"]); return }
+                let cam = VNDocumentCameraViewController()
+                cam.delegate = self
+                vc.present(cam, animated: true)
+            } else {
+                var conf = PHPickerConfiguration()
+                conf.filter = .images
+                conf.selectionLimit = 1
+                let picker = PHPickerViewController(configuration: conf)
+                picker.delegate = self
+                vc.present(picker, animated: true)
+            }
+        }
+    }
+
+    private func finishScan(_ data: [String: Any]) {
+        let call = scanCall
+        scanCall = nil
+        DispatchQueue.main.async { call?.resolve(data) }
+    }
+
+    /// 写真の文字を読み取り、1まとまりずつ [文字, x, y, 幅, 高さ]（左上が0・全体が1）で返す
+    fileprivate func recognize(_ image: UIImage) {
+        guard #available(iOS 16.0, *), let cg = image.cgImage else { finishScan(["ok": false, "reason": "error"]); return }
+        let orient: CGImagePropertyOrientation
+        switch image.imageOrientation {
+        case .down: orient = .down
+        case .left: orient = .left
+        case .right: orient = .right
+        case .upMirrored: orient = .upMirrored
+        case .downMirrored: orient = .downMirrored
+        case .leftMirrored: orient = .leftMirrored
+        case .rightMirrored: orient = .rightMirrored
+        default: orient = .up
+        }
+        let req = VNRecognizeTextRequest { [weak self] req, err in
+            guard let self = self else { return }
+            guard err == nil, let obs = req.results as? [VNRecognizedTextObservation] else { self.finishScan(["ok": false, "reason": "error"]); return }
+            var lines: [[Any]] = []
+            for o in obs {
+                guard let t = o.topCandidates(1).first?.string else { continue }
+                let b = o.boundingBox
+                lines.append([t, Double(b.origin.x), Double(1 - b.origin.y - b.height), Double(b.width), Double(b.height)])
+            }
+            self.finishScan(["ok": true, "lines": lines])
+        }
+        req.revision = VNRecognizeTextRequestRevision3
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = true
+        req.recognitionLanguages = ["ja-JP", "en-US"]
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { try VNImageRequestHandler(cgImage: cg, orientation: orient, options: [:]).perform([req]) }
+            catch { self.finishScan(["ok": false, "reason": "error"]) }
         }
     }
 
@@ -334,6 +406,35 @@ public class NyukinNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 popover.sourceRect = CGRect(x: viewController.view.bounds.midX, y: viewController.view.bounds.maxY - 80, width: 1, height: 1)
             }
             viewController.present(sheet, animated: true)
+        }
+    }
+}
+
+extension NyukinNativePlugin: VNDocumentCameraViewControllerDelegate {
+    public func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        let image: UIImage? = scan.pageCount > 0 ? scan.imageOfPage(at: 0) : nil
+        controller.dismiss(animated: true)
+        if let image = image { recognize(image) } else { finishScan(["ok": false, "reason": "cancel"]) }
+    }
+    public func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+        controller.dismiss(animated: true)
+        finishScan(["ok": false, "reason": "cancel"])
+    }
+    public func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+        controller.dismiss(animated: true)
+        finishScan(["ok": false, "reason": "camera"])
+    }
+}
+
+extension NyukinNativePlugin: PHPickerViewControllerDelegate {
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let item = results.first?.itemProvider, item.canLoadObject(ofClass: UIImage.self) else {
+            finishScan(["ok": false, "reason": "cancel"]); return
+        }
+        item.loadObject(ofClass: UIImage.self) { [weak self] obj, _ in
+            guard let self = self else { return }
+            if let image = obj as? UIImage { self.recognize(image) } else { self.finishScan(["ok": false, "reason": "error"]) }
         }
     }
 }

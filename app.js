@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2026.12.28f';
+  const APP_VERSION = '2027.01.02';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -460,7 +460,7 @@
       H('入金する口座', '口座を選んでおくと、入金日に自動でその口座の残高へ足します。') +
       H('金額が変わる収入', '変動の収入は「○月分」を選んで金額を入れ、「登録」を押します。入金日のあとに金額を直すと、口座の残高も差の分だけ直ります。')];
     if (pg === 'flow' || pg === 'history') return ['収支', H('グラフ', '' + PWg() + 'ごとの収入（緑）と支出（赤）が並びます。棒を押すと、その期間の内訳と差し引きが見られます。') +
-      H('明細の修正・追加', '済みの行を押すと、実際の金額に直せます。「＋ 記録を追加」で、登録していない支出も記録できます。') +
+      H('明細の修正・追加', '済みの行を押すと、実際の金額に直せます。「＋ 記録を追加」で、登録していない支出も記録できます。iPhoneアプリ版のプレミアムでは、「レシートを撮る」で合計金額・日付・店名を読み取って入れられます（読み取りはiPhoneの中だけで行い、写真は保存も送信もしません）。') +
       H('書き出し', 'CSVで書き出すと、Excelで開けます（プレミアム）。')];
     if (pg === 'settings') {
       const t = key;
@@ -681,6 +681,7 @@
   /* ---------- 準備ページ上のボタン（押すとその内容だけ開く） ---------- */
   /* ---------- 準備ページの上（次の引落まで・必要な入金額・4つのボタン・直近の引落予定） ---------- */
   const QI = {
+    camera: '<svg class="rc-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16h8l3-5h10l3 5h8a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V19a3 3 0 0 1 3-3z" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"/><circle cx="24" cy="28" r="7" fill="none" stroke="currentColor" stroke-width="3.4"/></svg>',
     scale: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7v32M14 41h20" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/><path d="M9 13h30" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="9" r="3.2" fill="var(--accent)"/><path d="M9 14 3.5 27h11z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.6" stroke-linejoin="round"/><path d="M3.5 27a5.5 4 0 0 0 11 0" fill="var(--gold)"/><path d="M39 14l-5.5 13h11z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.6" stroke-linejoin="round"/><path d="M33.5 27a5.5 4 0 0 0 11 0" fill="var(--gold)"/></svg>',
     sched: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="10" width="34" height="30" rx="5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3.2"/><path d="M7 18h34" stroke="var(--accent)" stroke-width="3.2"/><path d="M16 6v8M32 6v8" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/><g fill="var(--gold)"><circle cx="16" cy="26" r="2.6"/><circle cx="24" cy="26" r="2.6"/><circle cx="16" cy="33" r="2.6"/><circle cx="24" cy="33" r="2.6"/></g><circle cx="32" cy="26" r="2.6" fill="var(--navy)"/></svg>',
     bank: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 L43 15 V18 H5 V15 Z" fill="var(--gold)"/><rect x="9" y="21" width="6" height="14" rx="1.5" fill="var(--accent)"/><rect x="21" y="21" width="6" height="14" rx="1.5" fill="var(--accent)"/><rect x="33" y="21" width="6" height="14" rx="1.5" fill="var(--accent)"/><rect x="5" y="37" width="38" height="5" rx="2.5" fill="var(--accent)"/></svg>',
@@ -1843,7 +1844,7 @@
     if (!(N.isNative && N.proStatus)) return '<p class="note"><span class="probadge">プレミアム</span> ' + esc(what) + 'は、<b>iPhoneアプリ版（App Store）のプレミアム</b>で使えます。' + (what === '引落前のお知らせ' ? '' : '<button class="linkbtn" data-act="owner-code">コードをお持ちの方</button>') + '</p>';
     if (pro.owned) return '<p class="proline ok">✓ プレミアムをご利用中です。ありがとうございます。</p>';
     return '<div class="procard"><div class="protitle"><span class="probadge">プレミアム</span>' + esc(what) + 'はプレミアムの機能です</div>' +
-      '<p class="sub">一度購入すれば、ずっと使えます（買い切り・月額料金なし）。プレミアムでは「お知らせの細かい設定（当日・2日前・時刻・金額）」「アプリの色・アイコン」「帳簿の追加（家族の分など）」「過去の収支」「支出の内訳グラフ」「CSVの書き出し」「まとめて反映」が使えます。同じApple IDなら機種変更しても使えます。</p>' +
+      '<p class="sub">一度購入すれば、ずっと使えます（買い切り・月額料金なし）。プレミアムでは「お知らせの細かい設定（当日・2日前・時刻・金額）」「アプリの色・アイコン」「帳簿の追加（家族の分など）」「過去の収支」「支出の内訳グラフ」「レシートの読み取り」「CSVの書き出し」「まとめて反映」が使えます。同じApple IDなら機種変更しても使えます。</p>' +
       '<div class="btnrow"><button class="primary" data-act="pro-buy"' + (pro.busy || (pro.checked && !pro.available) ? ' disabled' : '') + '>' + (pro.busy ? '処理中…' : pro.price ? pro.price + 'で購入する' : pro.checked ? '現在購入できません' : '確認中…') + '</button>' +
       '<button data-act="pro-restore"' + (pro.busy ? ' disabled' : '') + '>購入を復元</button></div></div>';
   }
@@ -1855,7 +1856,7 @@
     const m = $('#modal');
     const draw = () => {
       m.innerHTML = '<div class="sheet form prosheet" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt"><span class="probadge">プレミアム</span> ' + esc(what) + '</h2>' +
-        proHTML(what) + (N.isNative && N.proStatus ? '' : '<p class="sub" style="margin:0">プレミアムでできること：お知らせの細かい設定（当日・2日前・時刻・金額）、アプリの色・アイコン、帳簿の追加（家族の分など）、過去の収支、支出の内訳グラフ、CSVの書き出し、まとめて反映</p>') +
+        proHTML(what) + (N.isNative && N.proStatus ? '' : '<p class="sub" style="margin:0">プレミアムでできること：お知らせの細かい設定（当日・2日前・時刻・金額）、アプリの色・アイコン、帳簿の追加（家族の分など）、過去の収支、支出の内訳グラフ、レシートの読み取り、CSVの書き出し、まとめて反映</p>') +
         '<div class="btnrow"><button id="mCancel">閉じる</button></div></div>';
       m.hidden = false;
       $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
@@ -3138,6 +3139,7 @@
     const def = h || { date: rangeDefault() || (histMonth && histMonth !== isoToday().slice(0, 7) ? histMonth + '-01' : isoToday()), name: '', account: '', amount: null, kind: '変動費' };
     const m = $('#modal');
     m.innerHTML = '<div class="sheet form xsheet" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">' + (h ? '引き落としの記録を直す' : '引き落としの記録を追加') + '</h2>' + (!h && flowRange ? recSwitch('out') : '') +
+      (!h && N.isNative ? '<div class="rcpt"><button class="small" data-rcpt="camera">' + QI.camera + 'レシートを撮る</button><button class="small" data-rcpt="library">写真から読み取る</button>' + (proActive() ? '' : proMark()) + '</div><p class="sub rc-note" id="rc-note" hidden></p>' : '') +
       '<label>項目名<select id="hr-pick" aria-label="項目名を選ぶ">' + histPickOptions(def) + '</select></label>' +
       '<label id="hr-name-wrap"' + (histPickKey(def) === '__other' ? '' : ' hidden') + '>項目名（臨時など）<input class="text" id="hr-name" autocomplete="off" value="' + esc(histPickKey(def) === '__other' ? def.name : '') + '" placeholder="例：車検・修理代"></label>' +
       '<label>引き落とされた金額<input class="amount wide" id="hr-amt" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + yenTxt(def.amount) + '" placeholder="未入力"></label>' +
@@ -3165,6 +3167,25 @@
       $('#hr-kind').value = it.kind;
       const amt = $('#hr-amt'); if (!amt.value && it.amount != null) { amt.value = yenTxt(it.amount); amt.dispatchEvent(new Event('input')); }
     });
+    let fromScan = false;
+    m.querySelectorAll('[data-rcpt]').forEach(b => b.addEventListener('click', async () => {
+      if (!proActive()) { openProSheet('レシートの読み取り'); return; }
+      const note = $('#rc-note'); note.hidden = false; note.textContent = '読み取っています…';
+      const r = await N.scanReceipt(b.dataset.rcpt);
+      if (!r || !r.ok) {
+        const msg = { cancel: '', os: 'レシートの読み取りは iOS 16 以降で使えます', old: 'アプリを最新版にすると使えます', camera: 'カメラが使えませんでした。「写真から読み取る」をお試しください', busy: '' }[r && r.reason];
+        note.textContent = msg == null ? '読み取れませんでした。もう一度お試しください' : msg; note.hidden = !note.textContent; return;
+      }
+      const p = C.parseReceipt(r.lines || [], isoToday());
+      pick.value = '__other'; wrap.hidden = false;
+      $('#hr-name').value = p.store || 'レシート';
+      if (p.amount != null) { const a = $('#hr-amt'); a.value = yenTxt(p.amount); a.dispatchEvent(new Event('input')); }
+      if (p.date) $('#hr-date').value = p.date;
+      $('#hr-kind').value = '変動費';
+      const acc = $('#hr-acc'); if (!acc.value && meta.rcptAcc && accs.includes(meta.rcptAcc)) acc.value = meta.rcptAcc;
+      fromScan = true;
+      note.textContent = p.amount != null ? '読み取りました：合計 ' + nf.format(p.amount) + '円' + (p.date ? '・' + md(isoToObj(p.date)) : '') + '。違っていたら直してから保存してください' : '金額が読み取れませんでした。金額を入力してください（店名' + (p.date ? 'と日付' : '') + 'は入れました）';
+    }));
     if (h) $('#hr-del').onclick = () => { state.history = state.history.filter(x => x.id !== h.id); save(); close(); renderKeep(); toast('記録を削除しました'); };
     $('#mOk').onclick = () => {
       const pv = pick.value; const pit = histItems().find(x => x.key === pv);
@@ -3175,6 +3196,7 @@
       if (!acc) { toast('口座を選んでください'); return; }
       if (h) Object.assign(h, { name, amount: v, date, account: acc, kind, edited: true });
       else (state.history = state.history || []).push({ id: uid('h'), date, name, account: acc, amount: v, kind, src: null, auto: false, edited: false });
+      if (fromScan && !h) { meta.rcptAcc = acc; saveMeta(); }
       state.history.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
       histMonth = ymOf(date); flowGoTo(date); save(); close(); renderKeep(); toast(h ? '記録を直しました' : '記録を追加しました');
     };

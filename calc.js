@@ -326,7 +326,80 @@
     };
   }
 
-  const api = { startOf, setCloseCtx, VERSION: '2026.12.28f', amountFor, cycle, onceDate, deadlineLabel, closeSettings, nextClosing, closingOf, holidays, holidayName, isBusinessDay, shiftDate, shiftMode, actual, addDays, WD, lastDay, serial, addMonth, weekday, fromDate, occurrence, activeIn, windows, occurrencesIn, nextDate, compute };
+  /* ---------- レシートの読み取り結果から、合計・日付・店名を取り出す ---------- */
+  /** lines: [[文字, x, y, 幅, 高さ], ...]（左上が0）。todayIso: 'YYYY-MM-DD'。→ { amount, date, store, rows } */
+  function parseReceipt(lines, todayIso) {
+    const z2h = t => String(t).replace(/[０-９Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+      .replace(/[，、]/g, ',').replace(/[．]/g, '.').replace(/[￥¥]/g, '¥').replace(/[／]/g, '/').replace(/[：]/g, ':').replace(/[－ー―‐]/g, m => m).replace(/\u3000/g, ' ');
+    const items = (lines || []).filter(l => l && l[0]).map(l => ({ t: z2h(l[0]).trim(), x: +l[1] || 0, y: +l[2] || 0, h: +l[4] || 0.02 }))
+      .filter(l => l.t);
+    // 同じ高さのものを1行にまとめる（左から順）
+    items.sort((a, b) => (a.y + a.h / 2) - (b.y + b.h / 2));
+    const rows = [];
+    for (const it of items) {
+      const cy = it.y + it.h / 2, last = rows[rows.length - 1];
+      if (last && Math.abs(cy - last.cy) < Math.max(0.006, Math.min(it.h, last.h) * 0.6)) { last.parts.push(it); last.cy = (last.cy * (last.parts.length - 1) + cy) / last.parts.length; }
+      else rows.push({ cy, h: it.h, parts: [it] });
+    }
+    const txt = rows.map(r => r.parts.sort((a, b) => a.x - b.x).map(p => p.t).join(' '));
+    const nums = t => {
+      const out = []; const re = /(¥\s*)?(\d{1,3}(?:[,.]\d{3})+|\d+)(\s*円)?/g; let m;
+      while ((m = re.exec(t))) {
+        const raw = m[2]; if (/[.]\d{1,2}$/.test(raw)) continue;
+        const v = Number(raw.replace(/[,.]/g, '')); if (!Number.isFinite(v)) continue;
+        out.push({ v, yen: !!(m[1] || m[3]) });
+      }
+      return out;
+    };
+    const ng = /小計|対象|内税|外税|消費税|税額|税率|(?<!お|御)預|釣|ポイント|pt|値引|割引|点数|個数|No\.?|TEL|電話|登録番号|[0-9]点/i;
+    const kw = [/総合計|お買上(げ)?(合)?計|御買上(げ)?(合)?計|お買い上げ(合)?計|ご請求(金)?額|領収(金)?額/, /合\s*計|計\s*(¥|\d)/, /お支払(い)?(金額|額|合計)|支払(金)?額|現計/];
+    let amount = null;
+    for (const k of kw) {
+      for (let i = 0; i < txt.length && amount == null; i++) {
+        const t = txt[i]; if (!k.test(t) || /小計/.test(t) && !/合計/.test(t.replace('小計', ''))) continue;
+        if (/対象|内税|外税|消費税|税額|点数/.test(t)) continue;
+        let n = nums(t.replace(/.*?(総合計|合\s*計|計|額|現計)/, ''));
+        if (!n.length && i + 1 < txt.length && !ng.test(txt[i + 1])) n = nums(txt[i + 1]);
+        n = n.filter(x => x.v > 0 && x.v < 10000000);
+        if (n.length) amount = n[n.length - 1].v;
+      }
+      if (amount != null) break;
+    }
+    if (amount == null) { // 見つからないとき：¥・円の付いた一番大きい金額（預り・釣り銭の行は除く）
+      let best = 0;
+      txt.forEach(t => { if (/預|釣|ポイント|TEL|電話/.test(t)) return; nums(t).forEach(x => { if (x.yen && x.v > best && x.v < 10000000) best = x.v; }); });
+      if (best) amount = best;
+    }
+    // 日付
+    let date = null; const T = todayIso || '';
+    const ty = T ? Number(T.slice(0, 4)) : new Date().getFullYear();
+    const mk = (y, m, d) => {
+      if (y < 100) y += 2000; if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+      const iso = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const dt = new Date(y, m - 1, d); if (dt.getMonth() !== m - 1) return null;
+      if (T && iso > T) return null; if (y < ty - 2) return null;
+      return iso;
+    };
+    for (const t0 of txt) {
+      const t = t0.replace(/\s+/g, '');
+      let m = t.match(/(?:令和|R)(\d{1,2}|元)[年.\/](\d{1,2})[月.\/](\d{1,2})/);
+      if (m) { date = mk(2018 + (m[1] === '元' ? 1 : Number(m[1])), Number(m[2]), Number(m[3])); if (date) break; }
+      m = t.match(/(20\d{2})[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})/) || t0.match(/(?:^|[^\d])(\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})(?!\d)/);
+      if (m) { date = mk(Number(m[1]), Number(m[2]), Number(m[3])); if (date) break; }
+    }
+    // 店名：上から見て、数字・記号ばかりでない最初の行
+    let store = '';
+    const skip = /領収|レシート|receipt|ご来店|ありがと|いらっしゃ|TEL|電話|FAX|〒|登録番号|[都道府県市区町村].*\d|^\d|www|http|営業時間|毎度/i;
+    for (const t of txt.slice(0, 8)) {
+      const c = t.replace(/\s+/g, ' ').trim();
+      if (c.length < 2 || skip.test(c)) continue;
+      const letters = (c.match(/[ぁ-んァ-ヶ一-龠A-Za-z]/g) || []).length; if (letters < 2 || letters < c.length * 0.5) continue;
+      store = c.slice(0, 24); break;
+    }
+    return { amount, date, store, rows: txt };
+  }
+
+  const api = { startOf, setCloseCtx, VERSION: '2027.01.02', amountFor, cycle, onceDate, deadlineLabel, closeSettings, nextClosing, closingOf, holidays, holidayName, isBusinessDay, shiftDate, shiftMode, actual, addDays, WD, lastDay, serial, addMonth, weekday, fromDate, occurrence, activeIn, windows, occurrencesIn, nextDate, compute, parseReceipt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KCalc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
