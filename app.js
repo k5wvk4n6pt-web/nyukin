@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.KCalc;
-  const APP_VERSION = '2027.01.02d';
+  const APP_VERSION = '2027.01.02e';
   /** ファイルの一部だけが新しい（アップロード漏れ・古いキャッシュ）と計算が合わなくなるので知らせる */
   /** 古いままのファイル名（なければ空）。native.js は中身が変わったときだけ気にする */
   function staleFiles() {
@@ -3156,16 +3156,19 @@
       (!h && N.isNative ? '<div class="rcpt"><button class="small" data-rcpt="camera">' + QI.camera + 'レシートを撮る</button><button class="small" data-rcpt="library">写真から読み取る</button>' + (proActive() ? '' : proMark()) + '</div><p class="sub rc-note" id="rc-note" hidden></p>' : '') +
       '<label>項目名<select id="hr-pick" aria-label="項目名を選ぶ">' + histPickOptions(def) + '</select></label>' +
       '<label id="hr-name-wrap"' + (histPickKey(def) === '__other' ? '' : ' hidden') + '>項目名（臨時など）<input class="text" id="hr-name" autocomplete="off" value="' + esc(histPickKey(def) === '__other' ? def.name : '') + '" placeholder="例：車検・修理代"></label>' +
-      '<label>引き落とされた金額<input class="amount wide" id="hr-amt" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + yenTxt(def.amount) + '" placeholder="未入力"></label>' +
+      '<label>金額（引き落とし・支払い）<input class="amount wide" id="hr-amt" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + yenTxt(def.amount) + '" placeholder="未入力"></label>' +
       '<div class="two"><label>日付<input class="text" type="date" id="hr-date" value="' + esc(def.date) + '"></label>' +
       '<label>種類<select id="hr-kind">' + kinds.map(k => '<option' + (k === def.kind ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></label></div>' +
       '<label>メモ（店名など・なくてもOK）<input class="text" id="hr-memo" autocomplete="off" value="' + esc(def.memo || '') + '" placeholder="例：スーパー○○"></label>' +
-      '<label>口座<select id="hr-acc">' + (def.account ? '' : '<option value="" selected>選ぶ</option>') + accs.concat(def.account && !accs.includes(def.account) ? [def.account] : []).map(a => '<option' + (a === def.account ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>' +
+      '<label>口座（払ったところ）<select id="hr-acc">' + (def.account ? '' : '<option value="" selected>選ぶ</option>') + accs.concat(def.account && !accs.includes(def.account) ? [def.account] : []).map(a => '<option' + (a === def.account ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + (accs.some(isCashAcc) ? '' : '<option value="__cash">＋ 現金（財布）を作る</option>') + '</select></label>' +
+      '<label class="switchrow" id="hr-ded-row"' + (h && !h.deducted ? ' hidden' : '') + '><span><b>残高から引く</b><small>' + (h ? 'この記録の分は、口座の残高から引いてあります' : '現金やデビットカードなど、その場で減ったときはオン') + '</small></span><input type="checkbox" id="hr-ded" role="switch"' + (h ? ' checked disabled' : (isCashAcc(def.account) ? ' checked' : '')) + '></label>' +
       '<div class="btnrow">' + (h ? '<button class="danger" id="hr-del">削除</button>' : '') + '<button id="mCancel">やめる</button><button id="mOk" class="primary">保存</button></div></div>';
     m.hidden = false; bindRecSwitch();
     const close = () => { m.hidden = true; m.innerHTML = ''; };
     $('#mCancel').onclick = close; m.onclick = e => { if (e.target === m) close(); };
     const pick = $('#hr-pick'), wrap = $('#hr-name-wrap'); let fromScan = false;
+    const accSel = $('#hr-acc'), ded = $('#hr-ded');
+    if (!h) accSel.addEventListener('change', () => { ded.checked = accSel.value === '__cash' || isCashAcc(accSel.value); });
     pick.addEventListener('change', () => {
       const v = pick.value; pick.classList.remove('needpick');
       const rn = $('#rc-note'); if (rn && v) rn.textContent = rn.textContent.replace('「項目名」を選んでください。', '');
@@ -3203,25 +3206,48 @@
       if (p.amount != null) { const a = $('#hr-amt'); a.value = yenTxt(p.amount); a.dispatchEvent(new Event('input')); }
       if (p.date) $('#hr-date').value = p.date;
       if (!pick.value || pick.value === '__other') $('#hr-kind').value = '変動費';
-      const acc = $('#hr-acc'); if (!acc.value && meta.rcptAcc && accs.includes(meta.rcptAcc)) acc.value = meta.rcptAcc;
+      const acc = $('#hr-acc'); if (!acc.value && meta.rcptAcc && accs.includes(meta.rcptAcc)) { acc.value = meta.rcptAcc; ded.checked = isCashAcc(acc.value); }
       note.textContent = (p.amount != null ? '読み取りました：合計 ' + nf.format(p.amount) + '円' + (p.date ? '・' + md(isoToObj(p.date)) : '') + '。' : '金額が読み取れませんでした。金額を入力してください。') + (needPick ? '「項目名」を選んでください。' : '') + '違っていたら直してから保存してください';
       if (needPick) setTimeout(() => { pick.scrollIntoView({ block: 'center', behavior: 'smooth' }); pick.focus(); }, 50);
     }));
-    if (h) $('#hr-del').onclick = () => { state.history = state.history.filter(x => x.id !== h.id); save(); close(); renderKeep(); toast('記録を削除しました'); };
+    if (h) $('#hr-del').onclick = () => {
+      let back = '';
+      if (h.deducted && !h.auto && h.amount) { const b = state.balances[h.account]; if (b && b.amount != null) { b.amount += h.amount; back = '（' + h.account + ' 残高 ＋' + nf.format(h.amount) + '円に戻しました）'; } }
+      state.history = state.history.filter(x => x.id !== h.id); save(); close(); renderKeep(); toast('記録を削除しました' + back); };
     $('#mOk').onclick = () => {
       const pv = pick.value; const pit = histItems().find(x => x.key === pv);
-      const name = (pv === '__other' ? $('#hr-name').value : pit ? pit.name : '').trim(), v = parseAmount($('#hr-amt').value), date = $('#hr-date').value, acc = $('#hr-acc').value, kind = $('#hr-kind').value, memo = $('#hr-memo').value.trim().slice(0, 40);
+      const name = (pv === '__other' ? $('#hr-name').value : pit ? pit.name : '').trim(), v = parseAmount($('#hr-amt').value), date = $('#hr-date').value, kind = $('#hr-kind').value, memo = $('#hr-memo').value.trim().slice(0, 40);
+      let acc = $('#hr-acc').value;
       if (!name) { toast(pv === '__other' ? '項目名を入力してください' : '項目を選んでください'); return; }
       if (Number.isNaN(v)) { toast('金額は数字で入力してください'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('日付を選んでください'); return; }
       if (!acc) { toast('口座を選んでください'); return; }
-      if (h) Object.assign(h, { name, amount: v, date, account: acc, kind, memo, edited: true });
-      else (state.history = state.history || []).push({ id: uid('h'), date, name, account: acc, amount: v, kind, memo, src: null, auto: false, edited: false });
+      let extra = '';
+      if (acc === '__cash') { acc = '現金'; if (!state.accounts.includes(acc)) { state.accounts.push(acc); state.balances[acc] = state.balances[acc] || { amount: null, updatedAt: null }; } }
+      if (h) {
+        // 残高から引いた記録：金額・口座を直したら、残高も合わせる
+        if (h.deducted && !h.auto) {
+          const ob = state.balances[h.account], nb = state.balances[acc];
+          if (ob && ob.amount != null && h.amount) ob.amount += h.amount;
+          if (nb && nb.amount != null && v) nb.amount -= v;
+        }
+        Object.assign(h, { name, amount: v, date, account: acc, kind, memo, edited: true });
+      } else {
+        const rec = { id: uid('h'), date, name, account: acc, amount: v, kind, memo, src: null, auto: false, edited: false };
+        if (ded.checked && v) {
+          const b = state.balances[acc];
+          if (b && b.amount != null) { b.amount -= v; Object.assign(rec, { deducted: true, paid: true, deductChecked: true }); extra = '（' + acc + ' 残高 −' + nf.format(v) + '円 → ' + nf.format(b.amount) + '円）'; }
+          else extra = '。' + acc + 'の残高が未入力なので、残高からは引いていません（口座残高で入れると、次から引けます）';
+        }
+        (state.history = state.history || []).push(rec);
+      }
       if (fromScan && !h) { meta.rcptAcc = acc; if (memo && pv) { meta.rcptMap = meta.rcptMap || {}; meta.rcptMap[memo] = pv; const ks = Object.keys(meta.rcptMap); if (ks.length > 200) delete meta.rcptMap[ks[0]]; } saveMeta(); }
       state.history.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
-      histMonth = ymOf(date); flowGoTo(date); save(); close(); renderKeep(); toast(h ? '記録を直しました' : '記録を追加しました');
+      histMonth = ymOf(date); flowGoTo(date); save(); close(); renderKeep(); toast((h ? '記録を直しました' : '記録を追加しました') + extra);
     };
   }
+  /** 現金（財布）の口座か */
+  function isCashAcc(a) { return !!a && /現金|財布|ウォレット|さいふ|サイフ/.test(a); }
   /** 固定費を、過去の月の記録にまとめて入れる（同じ日・同じ項目の記録があれば入れない。残高からは引かない） */
   /** 入れる範囲：収支から開いたときは期間ごと、記録のページからは月ごと */
   function backRanges(ym, n) {
