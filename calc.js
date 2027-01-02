@@ -402,10 +402,13 @@
       const letters = (c.match(/[ぁ-んァ-ヶ一-龠A-Za-z]/g) || []).length; if (letters < 2 || letters < c.length * 0.5) continue;
       store = c.slice(0, 24); break;
     }
-    return { amount, date, store, rows: txt };
+    const all = txt.join(' ');
+    const card = /クレジット|ｸﾚｼﾞｯﾄ|VISA|Master\s*Card|MasterCard|JCB|AMEX|アメックス|Diners|カード(払|支払|決済|売上)|クレカ|QUICPay|クイックペイ|Apple\s*Pay/i.test(all) || /(^|[^A-Za-z])iD([^A-Za-z]|$)/.test(all);
+    const cash = !card && /お預(り|かり)|釣|おつり|現金/.test(all);
+    return { amount, date, store, rows: txt, card, cash };
   }
 
-  const api = { startOf, setCloseCtx, VERSION: '2027.01.02e', amountFor, cycle, onceDate, deadlineLabel, closeSettings, nextClosing, closingOf, holidays, holidayName, isBusinessDay, shiftDate, shiftMode, actual, addDays, WD, lastDay, serial, addMonth, weekday, fromDate, occurrence, activeIn, windows, occurrencesIn, nextDate, compute, parseReceipt };
+  const api = { startOf, setCloseCtx, VERSION: '2027.01.02f', amountFor, cycle, onceDate, deadlineLabel, closeSettings, nextClosing, closingOf, holidays, holidayName, isBusinessDay, shiftDate, shiftMode, actual, addDays, WD, lastDay, serial, addMonth, weekday, fromDate, occurrence, activeIn, windows, occurrencesIn, nextDate, compute, parseReceipt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KCalc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
