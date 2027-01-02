@@ -351,7 +351,7 @@
       }
       return out;
     };
-    const ng = /小計|対象|内税|外税|消費税|税額|税率|(?<!お|御)預|釣|ポイント|pt|値引|割引|点数|個数|No\.?|TEL|電話|登録番号|[0-9]点/i;
+    const ng = /小計|対象|内税|外税|消費税|税額|税率|預|釣|おつり|ツリ|ポイント|pt|値引|割引|点数|個数|No\.?|TEL|電話|登録番号|[0-9]点/i;
     const kw = [/総合計|お買上(げ)?(合)?計|御買上(げ)?(合)?計|お買い上げ(合)?計|ご請求(金)?額|領収(金)?額/, /合\s*計|計\s*(¥|\d)/, /お支払(い)?(金額|額|合計)|支払(金)?額|現計/];
     let amount = null;
     for (const k of kw) {
@@ -367,7 +367,13 @@
     }
     if (amount == null) { // 見つからないとき：¥・円の付いた一番大きい金額（預り・釣り銭の行は除く）
       let best = 0;
-      txt.forEach(t => { if (/預|釣|ポイント|TEL|電話/.test(t)) return; nums(t).forEach(x => { if (x.yen && x.v > best && x.v < 10000000) best = x.v; }); });
+      const bad = /預|釣|おつり|ツリ|ポイント|TEL|電話/;
+      txt.forEach((t, i) => {
+        if (bad.test(t)) return;
+        // 「お預り」だけの行のすぐ下の金額（別の行に分かれて読めたとき）も使わない
+        const prev = i > 0 ? txt[i - 1] : ''; if (bad.test(prev) && !nums(prev).length) return;
+        nums(t).forEach(x => { if (x.yen && x.v > best && x.v < 10000000) best = x.v; });
+      });
       if (best) amount = best;
     }
     // 日付
@@ -399,7 +405,7 @@
     return { amount, date, store, rows: txt };
   }
 
-  const api = { startOf, setCloseCtx, VERSION: '2027.01.02', amountFor, cycle, onceDate, deadlineLabel, closeSettings, nextClosing, closingOf, holidays, holidayName, isBusinessDay, shiftDate, shiftMode, actual, addDays, WD, lastDay, serial, addMonth, weekday, fromDate, occurrence, activeIn, windows, occurrencesIn, nextDate, compute, parseReceipt };
+  const api = { startOf, setCloseCtx, VERSION: '2027.01.02b', amountFor, cycle, onceDate, deadlineLabel, closeSettings, nextClosing, closingOf, holidays, holidayName, isBusinessDay, shiftDate, shiftMode, actual, addDays, WD, lastDay, serial, addMonth, weekday, fromDate, occurrence, activeIn, windows, occurrencesIn, nextDate, compute, parseReceipt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KCalc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
